@@ -91,8 +91,6 @@ export function buildServer(aiClient = ai, linkReader = readFirecrawl) {
       res.writeHead(200, { "Content-Type": mime === "font/woff2" ? mime : mime + "; charset=utf-8" }).end(data);
     } catch(error) {
       console.error("Static file error:", {
-        file,
-        url: req.url,
         error: error.message,
       });
 
