@@ -2,7 +2,7 @@
 import { filterChapter } from "./extraction.js";
 import { extract } from "./story.js";
 import { pathToFileURL } from "node:url";
-import { createTranslator } from "./ai.js";
+import { createTranslator, translatePart } from "./ai.js";
 import { readStory } from "./story.js";
 import { createServer } from "node:http";
 import { readFile } from "node:fs/promises";
@@ -66,7 +66,7 @@ export function buildServer(aiClient = ai, linkReader = readFirecrawl) {
         if (translating) {
           const { text } = payload;
           if (typeof text !== "string" || !text.trim() || text.length > 6000) return res.writeHead(400).end(JSON.stringify({ error: "Đoạn văn không hợp lệ." }));
-          const result = await aiClient.run(text);
+          const result = await translatePart(aiClient,text,payload.context);
           if (result.wait) res.writeHead(429, { "Retry-After": result.wait });
           return res.end(JSON.stringify(result));
         }

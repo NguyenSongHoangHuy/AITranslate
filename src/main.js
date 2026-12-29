@@ -135,6 +135,7 @@ book.oninput = ()=>{
   clearBook.disabled = !book.value;
   pasteHint.textContent = '';
   catalog.count = '';
+  catalog.glossary = [];
   prepareJobs(catalog,[]);
   loadButton.disabled = false;
   loadButton.textContent = 'Lấy mục lục';
@@ -321,9 +322,13 @@ async function run(s) {
       while (job.next<job.parts.length) {
         const part = job.parts[job.next];
         update(s,'running','Đang dịch chương '+progress+' · phần '+(job.next+1)+'/'+job.parts.length);
-        const translated = enabled ? (await post('/api/translate',{text:part.text},signal)).text : await translate(part.text);
+        const memory = s===catalog ? catalog : job;
+        const context = {previous:job.output.slice(-800),glossary:memory.glossary || []};
+        const result = enabled ? await post('/api/translate',{text:part.text,context},signal)
+          : {text:await translate(part.text)};
         signal.throwIfAborted();
-        job.output += normalizeVietnamese(translated) + part.separator;
+        if (result.glossary) memory.glossary = result.glossary;
+        job.output += normalizeVietnamese(result.text) + part.separator;
         job.next++;
         paint(s,true);
       }

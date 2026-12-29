@@ -1,7 +1,28 @@
 ﻿import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createTranslator} from './ai.js';
+import {createTranslator,translatePart} from './ai.js';
 import {splitText} from './src/translate.js';
+
+test('dịch có ngữ cảnh, cập nhật thuật ngữ và giữ riêng bản dịch',async()=>{
+  const term = {source:'Count',target:'Bá tước'};
+  const ai = createTranslator({key:'test',models:['mock'],request:async (_,options)=>{
+    const body = JSON.parse(options.body);
+    const rules = body.systemInstruction.parts[0].text;
+    for (const heading of ['VĂN PHONG','XƯNG HÔ','RÀ SOÁT NỘI BỘ']) assert.ok(rules.includes(heading));
+    const input = JSON.parse(body.contents[0].parts[0].text);
+    assert.equal(input.previous.length,800);
+    assert.equal(input.source,'The Count came.');
+    assert.equal(input.glossary[0].source,'Count');
+    const text = JSON.stringify({text:'Bá tước đã đến.',glossary:[term]});
+    return Response.json({candidates:[{finishReason:'STOP',content:{parts:[{text}]}}]});
+  }});
+  const result = await translatePart(ai,'The Count came.',{
+    previous:'a'.repeat(900),glossary:[{source:'Count',target:'bá tước'}]
+  });
+  assert.equal(result.text,'Bá tước đã đến.');
+  assert.deepEqual(result.glossary,[term]);
+  assert.equal((await translatePart({run:async()=>({wait:5})},'test',{})).wait,5);
+});
 
 function mock(codes) {
   const calls = [];
