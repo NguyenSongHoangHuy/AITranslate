@@ -79,6 +79,7 @@ test('Manual translation across tabs, three links, partial failure, resume and s
   await wait('wait');
   assert.equal(get('resume').textContent,'Tiếp tục');
   assert.equal(get('download').disabled,false);
+  assert.equal(get('download-pdf').disabled,false);
   await get('resume').onclick();
   assert.deepEqual(reads,urls);
   assert.deepEqual([...get('output').querySelectorAll('strong')].map(el=>el.textContent),['Chương 1','Chương 3','Chương 2']);

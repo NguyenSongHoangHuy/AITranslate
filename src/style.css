@@ -38,6 +38,7 @@ h2 { font-size:19px; margin:0; letter-spacing:-.35px }
 #resume { background:#f0efff; color:#4036bd; border:1px solid #b5b1fa; min-width:118px }
 #resume:enabled { background:var(--accent); color:white; border-color:var(--accent) }
 #download { background:var(--accent); color:white; padding:12px 19px }
+#download-pdf { color:#aa253c; background:#fff1f3; border:1px solid #f2b9c2 }
 #status { width:100%; color:var(--accent) }
 #status:empty { display:none }
 #status.error { color:#ae303c }
@@ -67,6 +68,10 @@ h2 { font-size:19px; margin:0; letter-spacing:-.35px }
   .meta { padding:0 14px 14px }
   .actions,.heading { width:100%; justify-content:space-between }
   .actions button { flex:1; font-size:14px; padding:11px 5px }
+  .actions { gap:6px }
+  .actions #resume { min-width:0 }
+  .actions #download { padding:11px 5px }
+  .actions button svg { display:none }
   #output { font-size:17px }
 }
 

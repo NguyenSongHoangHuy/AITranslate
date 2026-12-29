@@ -1,5 +1,6 @@
 ﻿import {detectChapters} from '../chapter.js';
-import {sample,translate,splitText,asTxt,normalizeVietnamese} from './translate.js';
+import {sample,translate,splitText,normalizeVietnamese} from './translate.js';
+import {asWord,asPdf} from './word.js';
 
 const get = id => document.getElementById(id);
 const tabs = [...document.querySelectorAll('[role=tab]')];
@@ -55,7 +56,8 @@ function paint(session, redraw=false) {
   const canPause = session.state === 'running';
   resume.textContent = canPause ? 'Tạm dừng' : ['paused','error'].includes(session.state) ? 'Tiếp tục' : 'Dịch';
   resume.disabled = !['ready','running','paused','error'].includes(session.state);
-  get('copy').disabled = get('download').disabled = !session.jobs.some(j=>j.output);
+  get('copy').disabled = !session.jobs.some(j=>j.output);
+  get('download-pdf').disabled = get('download').disabled = get('copy').disabled || !!session.exporting;
 }
 
 function update(session,state,message) {
@@ -315,8 +317,9 @@ async function run(s) {
           if (index>1 && job.book && s.jobs[index-2].book===job.book && chapter.text.startsWith(job.book+'\n'))
             chapter.text = chapter.text.slice(job.book.length).trimStart();
         }
+        job.hasBook = !!chapter.book_title && chapter.text.startsWith(chapter.book_title+'\n');
         if (chapter.chapter_title)
-          job.headingIndex = chapter.book_title && chapter.text.startsWith(chapter.book_title+'\n') ? 1 : 0;
+          job.headingIndex = job.hasBook && chapter.book_title!==chapter.chapter_title ? 1 : 0;
         job.parts = splitText(chapter.text);
       }
       while (job.next<job.parts.length) {
@@ -347,13 +350,28 @@ resume.onclick = ()=>{
     update(s,'paused','Đã tạm dừng.');
   } else if (!resume.disabled) return run(s);
 };
-get('download').onclick = ()=>{
+get('download').onclick = ()=>downloadTranslation('docx');
+get('download-pdf').onclick = ()=>downloadTranslation('pdf');
+async function downloadTranslation(format) {
   const s = active();
-  const link = document.createElement('a');
-  link.href = URL.createObjectURL(asTxt(plain(s)));
-  link.download = s.title.replace(/[^\p{L}\p{N} _-]/gu,'_').slice(0,100)+'-vi.txt';
-  link.click();
-  setTimeout(()=>URL.revokeObjectURL(link.href),10000);
+  const jobs = s.jobs.filter(j=>j.output).map(j=>({...j}));
+  const name = s.title.replace(/[^\p{L}\p{N} _-]/gu,'_').slice(0,100)+'-vi.'+format;
+  s.exporting = true;
+  paint(s);
+  try {
+    const blob = format==='pdf' ? await asPdf(jobs) : await asWord(jobs,await import('/docx.js'));
+    const link = document.createElement('a');
+    link.href = URL.createObjectURL(blob);
+    link.download = name;
+    link.click();
+    setTimeout(()=>URL.revokeObjectURL(link.href),30000);
+  } catch (error) {
+    console.error(error);
+    s.message = 'Không tạo được tệp '+(format==='pdf'?'PDF':'Word')+'. Hãy thử lại.';
+  } finally {
+    s.exporting = false;
+    paint(s);
+  }
 };
 get('copy').onclick = async ()=>{
   const s = active();

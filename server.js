@@ -17,6 +17,10 @@ const files = new Map([
   ["/chapter.js", "reader-extension/chapters.js"],
   ["/index.html", "index.html"],
   ["/src/main.js", "src/main.js"],
+  ["/src/word.js", "src/word.js"],
+  ["/docx.js", "node_modules/docx/dist/index.mjs"],
+  ["/pdfmake.min.js", "node_modules/pdfmake/build/pdfmake.min.js"],
+  ["/vfs_fonts.js", "node_modules/pdfmake/build/vfs_fonts.js"],
   ["/src/translate.js", "src/translate.js"],
   ["/src/style.css", "src/style.css"],
 ]);
@@ -28,7 +32,7 @@ for (const weight of [400, 700]) {
     files.set("/fonts/" + name, fonts + "/" + name);
   }
 }
-const types = { html: "text/html", css: "text/css", js: "text/javascript", woff2: "font/woff2" };
+const types = { html: "text/html", css: "text/css", js: "text/javascript", mjs: "text/javascript", woff2: "font/woff2" };
 const port = Number(process.env.PORT || 5173);
 
 export function buildServer(aiClient = ai, linkReader = readFirecrawl) {
