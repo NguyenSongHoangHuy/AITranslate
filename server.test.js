@@ -1,8 +1,13 @@
 ﻿import test from 'node:test';
 import assert from 'node:assert/strict';
-import {buildServer} from './server.js';
+import {request as httpRequest} from 'node:http';
+import serverInstance, {buildServer} from './server.js';
 import {createTranslator} from './ai.js';
 import {asTxt} from './src/translate.js';
+
+test('exports an HTTP server for Vercel',()=>{
+  assert.equal(typeof serverInstance.emit,'function');
+});
 
 test('HTML -> extraction -> translation -> UTF-8',async t=>{
   const ai = createTranslator({key:'mock',models:['fake'],request: async (_,options)=>{
@@ -46,6 +51,36 @@ test('HTML -> extraction -> translation -> UTF-8',async t=>{
   const selection = await post('extract',page);
   const translation = await post('translate',selection);
   assert.equal(await asTxt(translation.text).text(),'Tuyết rơi.');
+});
+
+test('Vercel API accepts same-origin HTTPS requests only',async t=>{
+  const previousVercel = process.env.VERCEL;
+  process.env.VERCEL = '1';
+  t.after(()=>{
+    if (previousVercel === undefined) delete process.env.VERCEL;
+    else process.env.VERCEL = previousVercel;
+  });
+  const server = buildServer();
+  await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
+  t.after(()=>server.close());
+  const root = 'http://127.0.0.1:'+server.address().port;
+  const request = origin => new Promise((resolve,reject)=>{
+    const req = httpRequest(root+'/api/html',{
+      method:'POST',
+      headers:{
+        'Content-Type':'application/json',
+        Host:'aitranslate.vercel.app',
+        Origin:origin
+      }
+    },res=>{
+      res.resume();
+      res.on('end',()=>resolve(res.statusCode));
+    });
+    req.on('error',reject);
+    req.end(JSON.stringify({html:'<p>Xin chào</p>'}));
+  });
+  assert.equal(await request('https://aitranslate.vercel.app'),200);
+  assert.equal(await request('https://attacker.example'),403);
 });
 
 

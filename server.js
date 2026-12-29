@@ -40,9 +40,14 @@ return createServer(async (req, res) => {
   const html = req.url === '/api/html';
   if (translating || filtering || html || req.url === '/api/story') {
     res.setHeader('Content-Type', 'application/json; charset=utf-8');
+    const host = req.headers.host;
+    const hostname = host?.split(':')[0].toLowerCase();
+    const localHost = ['localhost', '127.0.0.1'].includes(hostname);
+    const sameOrigin = localHost
+      ? !req.headers.origin || req.headers.origin === 'http://' + host
+      : process.env.VERCEL === '1' && req.headers.origin === 'https://' + host;
     if (req.method !== 'POST' || req.headers['content-type'] !== 'application/json' ||
-        !['localhost', '127.0.0.1'].includes(req.headers.host?.split(':')[0]) ||
-        (req.headers.origin && req.headers.origin !== 'http://' + req.headers.host))
+        !sameOrigin)
       return res.writeHead(403).end('{}');
     try {
       let body = '';
@@ -95,8 +100,11 @@ return createServer(async (req, res) => {
 });
 }
 
+const server = buildServer();
+export default server;
+
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href)
-  buildServer().listen(port, '127.0.0.1', () => console.log('http://127.0.0.1:' + port));
+  server.listen(port, '127.0.0.1', () => console.log('http://127.0.0.1:' + port));
 
 
 
