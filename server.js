@@ -99,7 +99,4 @@ export function buildServer(aiClient = ai, linkReader = readFirecrawl) {
   });
 }
 
-const server = buildServer();
-export default server;
-
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) server.listen(port, "127.0.0.1", () => console.log("http://127.0.0.1:" + port));
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) buildServer().listen(port, "127.0.0.1", () => console.log("http://127.0.0.1:" + port));

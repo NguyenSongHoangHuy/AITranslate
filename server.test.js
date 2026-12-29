@@ -2,11 +2,11 @@
 import assert from 'node:assert/strict';
 import {request as httpRequest} from 'node:http';
 import {buildServer} from './server.js';
-import vercelHandler from './api/[...path].js';
+import vercelHandler from './api/config.js';
 import {createTranslator} from './ai.js';
 import {asTxt} from './src/translate.js';
 
-test('exports an HTTP server for Vercel',()=>{
+test('exports an HTTP server for Vercel API routes',()=>{
   assert.equal(typeof vercelHandler.emit,'function');
 });
 
