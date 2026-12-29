@@ -79,6 +79,8 @@ export function buildServer(aiClient = ai, linkReader = readFirecrawl) {
         const story = payload.reader === "direct" ? await readStory(payload.url) : await linkReader(payload.url);
         return res.end(JSON.stringify(story));
       } catch (error) {
+        if (filtering && error.cause?.code === "GEMINI_QUOTA")
+          return res.writeHead(429, {"Retry-After":error.cause.wait}).end(JSON.stringify(error.cause));
         if (error instanceof ReaderError) return res.writeHead(502).end(JSON.stringify({ error: error.message }));
         if (catalog) return res.writeHead(502).end(JSON.stringify({error:"Không tải được mục lục. Hãy thử lại."}));
         if (translating || filtering)

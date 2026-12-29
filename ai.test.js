@@ -37,9 +37,9 @@ function mock(codes) {
 }
 test('429 retries same chunk and sticks to next model',async()=>{
   const m = mock([200,429,200,200]);
-  await m.run('1');
+  assert.equal((await m.run('1')).fallback,false);
   assert.deepEqual((await m.run('2')).skipped,['a']);
-  await m.run('3');
+  assert.equal((await m.run('3')).fallback,true);
   assert.deepEqual(m.calls,[['a','1'],['a','2'],['b','2'],['b','3']]);
 });
 test('all limited, wait and resume',async()=>{

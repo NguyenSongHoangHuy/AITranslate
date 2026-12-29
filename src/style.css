@@ -41,7 +41,10 @@ h2 { font-size:19px; margin:0; letter-spacing:-.35px }
 #download-pdf { color:#aa253c; background:#fff1f3; border:1px solid #f2b9c2 }
 #status { width:100%; color:var(--accent) }
 #status:empty { display:none }
+#model-warning:empty { display:none }
+#model-warning { width:100%; color:#b00020; font-size:16px; font-weight:700; overflow-wrap:anywhere }
 #status.error { color:#ae303c }
+#status.quota { background:#fff5e6; border:1px solid #f3cc94; border-radius:10px; padding:12px 16px; color:#854207; font-size:15px; font-weight:600 }
 #output { padding:30px clamp(18px,6vw,68px) 44px; min-height:215px; white-space:pre-wrap; overflow-wrap:anywhere; font:400 18px/1.85 'Be Vietnam Pro','Segoe UI',Arial,sans-serif; letter-spacing:normal; word-spacing:normal }
 #output:empty::before { content:'Bản dịch sẽ hiển thị tại đây'; display:block; text-align:center; color:var(--muted); font:15px system-ui; margin-top:50px }
 #output strong { font-size:1.15em; font-weight:700; line-height:1.6; color:#171d36 }

@@ -56,7 +56,7 @@ export function createTranslator({key, models, request = fetch, now = Date.now})
     for (let i = 0; i < order.length; i++) {
       const index = (active + i) % order.length;
       const model = order[index];
-      if (blocked.get(model) > now()) continue;
+      if (blocked.get(model)?.until > now()) continue;
       const send = () => request(
         'https://generativelanguage.googleapis.com/v1beta/models/' + encodeURIComponent(model) + ':generateContent',
         {
@@ -76,7 +76,9 @@ export function createTranslator({key, models, request = fetch, now = Date.now})
       }
       const data = await response.json().catch(() => ({}));
       if (response.status === 429) {
-        blocked.set(model, now() + retryMs(response, data));
+        const violations = data.error?.details?.flatMap(d=>d.violations || []) || [];
+        const free = violations.some(v=>/free[_ -]?tier/i.test([v.quotaMetric,v.quotaId].join(' ')));
+        blocked.set(model,{until:now()+retryMs(response,data),free});
         skipped.push(model);
         continue;
       }
@@ -86,10 +88,14 @@ export function createTranslator({key, models, request = fetch, now = Date.now})
       if (!result || candidate.finishReason !== 'STOP')
         throw Error('Bản dịch chưa đầy đủ. Hãy thử lại hoặc chia nhỏ văn bản.');
       active = index;
-      return {text:result, model, skipped};
+      return {text:result, model, skipped, fallback:index!==0};
     }
-    const wait = Math.max(1, Math.ceil((Math.min(...blocked.values()) - now()) / 1000));
-    return {error:'Tất cả mô hình đều bị giới hạn. Thử lại sau ' + wait + ' giây.', wait};
+    const limits = order.map(model=>blocked.get(model));
+    const wait = Math.max(1,Math.ceil((Math.min(...limits.map(l=>l.until))-now())/1000));
+    const reason = limits.every(l=>l.free) ? 'đã hết hạn mức miễn phí' : 'đang bị giới hạn';
+    return {code:'GEMINI_QUOTA',wait,error:
+      'Tạm dừng dịch. Tất cả '+order.length+' mô hình Gemini đã cấu hình đều '+reason+
+      '. Sau '+wait+' giây, bạn có thể bấm “Tiếp tục” để thử lại.'};
   }
   return {enabled, run};
 }

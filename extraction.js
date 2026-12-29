@@ -20,7 +20,7 @@ const responseSchema = {
 
 export async function selectStory(ai, page) {
   const response = await ai.run(JSON.stringify(page), {prompt, json:true, responseSchema});
-  if (response.error) throw Error(response.error);
+  if (response.error) throw new Error(response.error,{cause:response});
   return validateSelection(response, page);
 }
 
@@ -85,7 +85,7 @@ export async function filterChapter(ai, {text, title}) {
       prompt:prompt + '\nLần chọn trước không khớp dữ liệu. Kiểm tra từng ID. Chỉ dùng fragments nếu có cả quảng cáo và truyện trên cùng dòng. Không chép văn bản từ ID khác.',
       json:true, responseSchema
     });
-    if (retry.error) throw Error(retry.error);
+    if (retry.error) throw new Error(retry.error,{cause:retry});
     result = validateSelection(retry,page);
   }
   if (headings.length) [result.book_title,result.chapter_title] = headings;

@@ -10,6 +10,29 @@ test('exports an HTTP server for Vercel API routes',()=>{
   assert.equal(typeof vercelHandler.emit,'function');
 });
 
+test('Gemini quota after all models fail applies to extraction and translation',async t=>{
+  let calls=0;
+  const ai=createTranslator({key:'mock',models:['a','b'],now:()=>0,request:async()=>{
+    calls++;
+    return Response.json({error:{details:[{violations:[{quotaMetric:'generate_content_free_tier_requests'}]}]}},
+      {status:429,headers:{'retry-after':'30'}});
+  }});
+  const server=buildServer(ai);
+  await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
+  t.after(()=>server.close());
+  for(const path of ['extract','translate']){
+    const r=await fetch('http://127.0.0.1:'+server.address().port+'/api/'+path,{
+      method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({text:'Snow fell.'})
+    });
+    const data=await r.json();
+    assert.equal(r.status,429,JSON.stringify(data));
+    assert.equal(r.headers.get('retry-after'),'30');
+    assert.equal(data.code,'GEMINI_QUOTA');
+    assert.match(data.error,/2 mô hình.*miễn phí/);
+    assert.equal(calls,2);
+  }
+});
+
 test('HTML -> extraction -> translation -> UTF-8',async t=>{
   const ai = createTranslator({key:'mock',models:['fake'],request: async (_,options)=>{
     const body = JSON.parse(options.body);

@@ -25,9 +25,9 @@ test('Manual translation across tabs, three links, partial failure, resume and s
     translations.push(text);
     if(text.includes('Body 3') && fail){
       fail=false;
-      return Response.json({error:'wait'},{status:429});
+      return Response.json({error:'wait',code:'GEMINI_QUOTA'},{status:429});
     }
-    return Response.json({text:text.replace('Chapter','Chương')});
+    return Response.json({text:text.replace('Chapter','Chương'),model:'backup',fallback:translations.length===1});
   };
   await import('./src/main.js');
   const wait = async expected=>{
@@ -53,8 +53,10 @@ test('Manual translation across tabs, three links, partial failure, resume and s
   assert.deepEqual(reads,[]);
   await get('resume').onclick();
   assert.deepEqual(reads,['https://example.org/2']);
+  assert.match(get('model-warning').textContent,/dự phòng backup/);
   assert.match(get('output').textContent,/Body 2/);
   get('clear-book').click();
+  assert.equal(get('model-warning').textContent,'');
   assert.equal(get('book-url').value,'');
   assert.equal(get('chapter-select').disabled,true);
   assert.equal(get('output').textContent,'');
@@ -77,11 +79,13 @@ test('Manual translation across tabs, three links, partial failure, resume and s
   assert.equal(reads.length,0);
   get('resume').click();
   await wait('wait');
+  assert.ok(get('status').classList.contains('quota'));
   assert.equal(get('resume').textContent,'Tiếp tục');
   assert.equal(get('download').disabled,false);
   assert.equal(get('download-pdf').disabled,false);
   await get('resume').onclick();
   assert.deepEqual(reads,urls);
+  assert.ok(!get('status').classList.contains('quota'));
   assert.deepEqual([...get('output').querySelectorAll('strong')].map(el=>el.textContent),['Chương 1','Chương 3','Chương 2']);
   const saved = get('output').textContent;
   assert.doesNotMatch(saved,/Extra/);

@@ -51,7 +51,12 @@ function paint(session, redraw=false) {
   if (session !== active()) return;
   if (redraw) renderText(session);
   status.textContent = session.message;
+  const warning = session.fallbackModel
+    ? '⚠ Bản dịch dùng mô hình dự phòng '+session.fallbackModel+'. Chất lượng dịch có thể giảm.'
+    : '';
+  if (get('model-warning').textContent !== warning) get('model-warning').textContent = warning;
   status.classList.toggle('error',session.state==='error');
+  status.classList.toggle('quota',session.state==='error' && !!session.quota);
   get('count').textContent = session.count || (mode==='urls' ? '0/3 URL' : '');
   const canPause = session.state === 'running';
   resume.textContent = canPause ? 'Tạm dừng' : ['paused','error'].includes(session.state) ? 'Tiếp tục' : 'Dịch';
@@ -97,7 +102,7 @@ async function post(path,payload,signal) {
     body:JSON.stringify(payload),signal});
   const data = await response.json();
   signal.throwIfAborted();
-  if (!response.ok) throw Error(data.error || 'Yêu cầu không thành công.');
+  if (!response.ok) throw Object.assign(Error(data.error || 'Yêu cầu không thành công.'),{code:data.code});
   return data;
 }
 
@@ -110,6 +115,7 @@ function stop(session) {
 function prepareJobs(session, jobs, warning='') {
   stop(session);
   session.jobs = jobs;
+  session.fallbackModel = null;
   session.state = 'idle';
   session.message = warning;
   paint(session,true);
@@ -330,6 +336,7 @@ async function run(s) {
         const result = enabled ? await post('/api/translate',{text:part.text,context},signal)
           : {text:await translate(part.text)};
         signal.throwIfAborted();
+        s.fallbackModel = result.fallback ? result.model : null;
         if (result.glossary) memory.glossary = result.glossary;
         job.output += normalizeVietnamese(result.text) + part.separator;
         job.next++;
@@ -339,7 +346,10 @@ async function run(s) {
     }
     update(s,'done',s.jobs.some(j=>j.uncertain) ? 'Một số chương có thể chưa đầy đủ.' : 'Đã dịch xong.');
   } catch (error) {
-    if (!signal.aborted) update(s,'error',(s.jobs.length>1 ? 'Mục '+index+' · ' : '')+error.message);
+    if (!signal.aborted) {
+      s.quota = error.code==='GEMINI_QUOTA';
+      update(s,'error',(s.jobs.length>1 ? 'Mục '+index+' · ' : '')+error.message);
+    }
   }
 }
 
