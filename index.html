@@ -1,0 +1,73 @@
+﻿<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>AITranslate · Dịch truyện</title>
+  <link rel="stylesheet" href="/fonts/400.css">
+  <link rel="stylesheet" href="/fonts/700.css">
+  <link rel="stylesheet" href="/src/style.css">
+  <script type="module" src="/src/main.js"></script>
+</head>
+<body>
+  <header><div class="wrap">
+    <div class="brand"><span>A文</span>AITranslate</div>
+    <small id="connection">Đang kết nối…</small>
+  </div></header>
+  <main class="wrap">
+    <h1>Dịch truyện sang tiếng Việt</h1>
+    <section class="source" aria-label="Nguồn truyện">
+      <div role="tablist" aria-label="Cách nhập">
+        <button id="tab-urls" role="tab" aria-selected="true" aria-controls="urls">
+          <svg viewBox="0 0 24 24"><path d="M10 13a5 5 0 0 0 7 0l4-4a5 5 0 0 0-7-7l-2 2M14 11a5 5 0 0 0-7 0l-4 4a5 5 0 0 0 7 7l2-2"/></svg>Dán URL</button>
+        <button id="tab-files" role="tab" aria-selected="false" aria-controls="files" tabindex="-1">
+          <svg viewBox="0 0 24 24"><path d="M14 2H5v20h14V7zM14 2v6h5M8 12h8M8 16h6"/></svg>Dịch bằng file</button>
+        <button id="tab-text" role="tab" aria-selected="false" aria-controls="text" tabindex="-1">
+          <svg viewBox="0 0 24 24"><path d="M4 5h16M4 10h12M4 15h16M4 20h9"/></svg>Dán văn bản trực tiếp</button>
+      </div>
+      <div id="urls" role="tabpanel" aria-labelledby="tab-urls">
+        <label>URL 1<input type="url" id="url-1" placeholder="Dán link chương hoặc danh sách link" spellcheck="false"></label>
+        <label>URL 2<input type="url" id="url-2" placeholder="https://…" spellcheck="false"></label>
+        <label>URL 3<input type="url" id="url-3" placeholder="https://…" spellcheck="false"></label>
+      </div>
+      <div id="files" role="tabpanel" aria-labelledby="tab-files" hidden>
+        <label class="picker">
+          <input id="file" type="file" accept=".txt,.html,.htm">
+          <svg viewBox="0 0 24 24"><path d="M12 16V3m-5 5 5-5 5 5M3 15v6h18v-6"/></svg>
+          <strong id="filename">Chọn tệp từ máy</strong><small>TXT, HTML · UTF-8 · 3 MB</small>
+        </label>
+      </div>
+      <div id="text" role="tabpanel" aria-labelledby="tab-text" hidden>
+        <textarea id="input" aria-label="Văn bản gốc" placeholder="Dán nội dung truyện tại đây…" rows="6"></textarea>
+      </div>
+      <div class="meta">
+        <small id="count">0/3 URL</small>
+        <label id="local-limit" hidden>Tối đa
+          <select id="limit">
+            <option value="1">1 chương</option><option value="2">2 chương</option>
+            <option value="3">3 chương</option><option value="4">4 chương</option>
+            <option value="5">5 chương</option>
+          </select>
+        </label>
+        <small id="privacy">URL công khai · Firecrawl + Gemini</small>
+      </div>
+    </section>
+    <section class="result" aria-labelledby="result-label">
+      <div class="toolbar">
+        <div class="heading"><h2 id="result-label">Bản dịch tiếng Việt</h2>
+          <button id="copy" disabled aria-label="Sao chép bản dịch" title="Sao chép bản dịch">
+            <svg viewBox="0 0 24 24"><rect x="8" y="8" width="13" height="13" rx="2"/><path d="M15 5V3H3v12h2"/></svg>
+          </button>
+        </div>
+        <div class="actions">
+          <button id="resume" disabled>Dịch</button>
+          <button id="download" disabled><svg viewBox="0 0 24 24"><path d="M12 3v13m-5-5 5 5 5-5M3 16v5h18v-5"/></svg>Tải bản dịch</button>
+        </div>
+        <div role="status" id="status"></div>
+      </div>
+      <article id="output" aria-label="Nội dung bản dịch" tabindex="0"></article>
+    </section>
+  </main>
+</body>
+</html>
+

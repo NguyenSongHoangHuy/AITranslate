@@ -1,0 +1,19 @@
+{
+  "name": "ai-translate",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "node --env-file-if-exists=.env server.js",
+    "check": "node --check ai.js && node --check server.js && node --check src/main.js && node --check src/translate.js",
+    "test": "node --test",
+    "start": "node --env-file-if-exists=.env server.js"
+  },
+  "dependencies": {
+    "@fontsource/be-vietnam-pro": "^6.0.1",
+    "cheerio": "^1.2.0",
+    "ipaddr.js": "^2.5.0"
+  },
+  "devDependencies": {
+    "jsdom": "^29.1.1"
+  }
+}

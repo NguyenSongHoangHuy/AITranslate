@@ -1,0 +1,108 @@
+﻿import {readFirecrawl, ReaderError} from './reader.js';
+import { filterChapter } from './extraction.js';
+import { extract } from './story.js';
+import { pathToFileURL } from 'node:url';
+import { createTranslator } from './ai.js';
+import { readStory } from './story.js';
+import { createServer } from 'node:http';
+import { readFile } from 'node:fs/promises';
+
+const ai = createTranslator({
+  key: process.env.GEMINI_API_KEY,
+  models: (process.env.GEMINI_MODELS || '').split(',')
+});
+
+const files = new Map([
+  ['/', 'index.html'],
+  ['/chapter.js','reader-extension/chapters.js'],
+  ['/index.html', 'index.html'],
+  ['/src/main.js', 'src/main.js'],
+  ['/src/translate.js', 'src/translate.js'],
+  ['/src/style.css', 'src/style.css'],
+]);
+const fonts = 'node_modules/@fontsource/be-vietnam-pro';
+for (const weight of [400,700]) {
+  files.set(`/fonts/${weight}.css`,`${fonts}/${weight}.css`);
+  for (const subset of ['latin','latin-ext','vietnamese','extra']) {
+    const name = `files/be-vietnam-pro-${subset}-${weight}-normal.woff2`;
+    files.set('/fonts/'+name,fonts+'/'+name);
+  }
+}
+const types = { html: 'text/html', css: 'text/css', js: 'text/javascript', woff2:'font/woff2' };
+const port = Number(process.env.PORT || 5173);
+
+export function buildServer(aiClient = ai, linkReader = readFirecrawl) {
+return createServer(async (req, res) => {
+  if (req.url === '/api/config')
+    return res.writeHead(200, {'Content-Type':'application/json','Cache-Control':'no-store'}).end(JSON.stringify({enabled:aiClient.enabled}));
+  const translating = req.url === '/api/translate';
+  const filtering = req.url === '/api/extract';
+  const html = req.url === '/api/html';
+  if (translating || filtering || html || req.url === '/api/story') {
+    res.setHeader('Content-Type', 'application/json; charset=utf-8');
+    if (req.method !== 'POST' || req.headers['content-type'] !== 'application/json' ||
+        !['localhost', '127.0.0.1'].includes(req.headers.host?.split(':')[0]) ||
+        (req.headers.origin && req.headers.origin !== 'http://' + req.headers.host))
+      return res.writeHead(403).end('{}');
+    try {
+      let body = '';
+      req.setEncoding('utf8');
+      for await (const chunk of req) {
+        body += chunk;
+        if (body.length > (html ? 20*1024*1024 : filtering ? 400000 : translating ? 40000 : 8192))
+          return res.writeHead(413).end(JSON.stringify({error:'Nội dung quá dài.'}));
+      }
+      const payload = JSON.parse(body);
+      if (html) {
+        const buffer = Buffer.from(payload.html, 'utf8');
+        if (buffer.length > 3*1024*1024) throw Error();
+        return res.end(JSON.stringify(extract(buffer)));
+      }
+      if (filtering) {
+        const result = await filterChapter(aiClient, payload);
+        return res.end(JSON.stringify(result));
+      }
+      if (translating) {
+        const {text} = payload;
+        if (typeof text !== 'string' || !text.trim() || text.length > 6000)
+          return res.writeHead(400).end(JSON.stringify({error:'Đoạn văn không hợp lệ.'}));
+        const result = await aiClient.run(text);
+        if (result.wait) res.writeHead(429, {'Retry-After':result.wait});
+        return res.end(JSON.stringify(result));
+      }
+      const limit = payload.limit ?? 1;
+      if (!Number.isInteger(limit) || limit < 1 || limit > 5)
+        return res.writeHead(400).end(JSON.stringify({error:'Chọn từ 1 đến 5 chương.'}));
+      const story = payload.reader === 'direct' ? await readStory(payload.url) : await linkReader(payload.url);
+      return res.end(JSON.stringify(story));
+    } catch (error) {
+      if (error instanceof ReaderError) return res.writeHead(502).end(JSON.stringify({error:error.message}));
+      if (translating || filtering) return res.writeHead(502).end(JSON.stringify({
+        error: error.constructor === Error ? error.message : 'Không thể dịch. Hãy thử lại.'
+      }));
+      return res.writeHead(400).end(JSON.stringify({error: 'Không đọc được HTML. Nếu trang yêu cầu xác minh, hãy dán văn bản chương vào ô Bản gốc hoặc chọn tệp TXT.'}));
+    }
+  }
+  const file = files.get(req.url.split('?')[0]);
+  if (!file) return res.writeHead(404).end();
+  try {
+    const data = await readFile(new URL(file, import.meta.url));
+    const mime = types[file.split('.').pop()];
+    res.writeHead(200, { 'Content-Type': mime === 'font/woff2' ? mime : mime + '; charset=utf-8' }).end(data);
+  } catch {
+    res.writeHead(500).end();
+  }
+});
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href)
+  buildServer().listen(port, '127.0.0.1', () => console.log('http://127.0.0.1:' + port));
+
+
+
+
+
+
+
+
+
