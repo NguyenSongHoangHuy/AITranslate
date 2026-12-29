@@ -1,7 +1,10 @@
 {
-  "functions": {
-    "server.js": {
-      "includeFiles": "{index.html,src/**,reader-extension/**,node_modules/@fontsource/be-vietnam-pro/**}"
+    "$schema": "https://openapi.vercel.sh/vercel.json",
+    "buildCommand": "npm run build",
+    "outputDirectory": "public",
+    "functions": {
+        "server.js": {
+            "includeFiles": "prompts/**"
+        }
     }
-  }
 }

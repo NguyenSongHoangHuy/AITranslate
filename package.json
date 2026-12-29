@@ -6,7 +6,8 @@
     "dev": "node --env-file-if-exists=.env server.js",
     "check": "node --check ai.js && node --check server.js && node --check src/main.js && node --check src/translate.js",
     "test": "node --test",
-    "start": "node --env-file-if-exists=.env server.js"
+    "start": "node --env-file-if-exists=.env server.js",
+    "build": "node build.js"
   },
   "dependencies": {
     "@fontsource/be-vietnam-pro": "^6.0.1",
