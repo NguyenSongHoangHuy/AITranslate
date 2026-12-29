@@ -45,16 +45,16 @@ function retryMs(response, data) {
   return seconds > 0 ? seconds * 1000 : Math.max(1000, Date.parse(header) - Date.now() || 60000);
 }
 
-export function createTranslator({key, models, request = fetch, now = Date.now}) {
+const sleep = ms=>new Promise(resolve=>setTimeout(resolve,ms));
+
+export function createTranslator({key, models, request = fetch, now = Date.now, delay = sleep}) {
   const order = [...new Set(models.map(s => s.trim()).filter(Boolean))];
   const blocked = new Map();
   const enabled = Boolean(key && order.length);
-  let active = 0;
   async function run(text, {prompt = instruction, json = false, responseSchema} = {}) {
     if (!enabled) throw Error('Chưa cấu hình Gemini API.');
     const skipped = [];
-    for (let i = 0; i < order.length; i++) {
-      const index = (active + i) % order.length;
+    for (let index = 0; index < order.length; index++) {
       const model = order[index];
       if (blocked.get(model)?.until > now()) continue;
       const send = () => request(
@@ -69,10 +69,17 @@ export function createTranslator({key, models, request = fetch, now = Date.now})
           })
         });
       let response = await send();
+      for (const ms of [3000,6000]) {
+        if (response.status !== 503) break;
+        await response.body?.cancel();
+        await delay(ms);
+        response = await send();
+      }
       if (response.status === 503) {
         await response.body?.cancel();
-        await new Promise(resolve => setTimeout(resolve, 1200));
-        response = await send();
+        blocked.set(model,{until:now()+30000,unavailable:true});
+        skipped.push(model);
+        continue;
       }
       const data = await response.json().catch(() => ({}));
       if (response.status === 429) {
@@ -87,11 +94,17 @@ export function createTranslator({key, models, request = fetch, now = Date.now})
       const result = candidate?.content?.parts?.filter(p => !p.thought).map(p => p.text).join('').trim();
       if (!result || candidate.finishReason !== 'STOP')
         throw Error('Bản dịch chưa đầy đủ. Hãy thử lại hoặc chia nhỏ văn bản.');
-      active = index;
       return {text:result, model, skipped, fallback:index!==0};
     }
     const limits = order.map(model=>blocked.get(model));
     const wait = Math.max(1,Math.ceil((Math.min(...limits.map(l=>l.until))-now())/1000));
+    if (limits.some(l=>l.unavailable)) {
+      const reason = limits.every(l=>l.unavailable)
+        ? 'Tất cả mô hình Gemini đang tạm thời không khả dụng (503).'
+        : 'Một số mô hình Gemini đang tạm thời không khả dụng (503), các mô hình còn lại bị giới hạn (429).';
+      return {code:'GEMINI_UNAVAILABLE',wait,error:
+        'Tạm dừng dịch. '+reason+' Sau '+wait+' giây, bấm “Tiếp tục” để thử lại.'};
+    }
     const reason = limits.every(l=>l.free) ? 'đã hết hạn mức miễn phí' : 'đang bị giới hạn';
     return {code:'GEMINI_QUOTA',wait,error:
       'Tạm dừng dịch. Tất cả '+order.length+' mô hình Gemini đã cấu hình đều '+reason+

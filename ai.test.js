@@ -25,16 +25,44 @@ test('dịch có ngữ cảnh, cập nhật thuật ngữ và giữ riêng bản
 });
 
 function mock(codes) {
-  const calls = [];
+  const calls = [], delays = [];
   let clock = 0;
-  const ai = createTranslator({models:['a','b'],key:'test',now:()=>clock,request:async (url, options)=>{
+  const ai = createTranslator({models:['a','b'],key:'test',now:()=>clock,delay:async ms=>{
+    delays.push(ms);
+    clock+=ms;
+  },request:async (url, options)=>{
     calls.push([url.split('/').pop().split(':')[0],JSON.parse(options.body).contents[0].parts[0].text]);
     const status = codes.shift();
     return Response.json({candidates:[{finishReason:'STOP',content:{parts:[{text:'dịch'}]}}]},
       {status,headers:{'retry-after':'10'}});
   }});
-  return {calls,run:ai.run,advance:()=>clock+=10001};
+  return {calls,delays,run:ai.run,advance:(ms=10001)=>clock+=ms};
 }
+test('503 retries the same part, switches models and restores priority after cooldown',async()=>{
+  const m=mock([503,503,503,200,200,200]);
+  assert.equal((await m.run('part')).fallback,true);
+  assert.deepEqual(m.delays,[3000,6000]);
+  assert.deepEqual(m.calls,[['a','part'],['a','part'],['a','part'],['b','part']]);
+  assert.equal((await m.run('next')).model,'b');
+  m.advance(30000);
+  assert.equal((await m.run('last')).model,'a');
+});
+test('503 recovers without fallback',async()=>{
+  const m=mock([503,200]);
+  assert.equal((await m.run('part')).fallback,false);
+  assert.deepEqual(m.delays,[3000]);
+});
+test('503 and quota errors are distinguished and resume at earliest retry',async()=>{
+  for(const mixed of [true,false]){
+    const m=mock([503,503,503,...(mixed?[429]:[503,503,503]),200]);
+    const result=await m.run('part');
+    assert.equal(result.code,'GEMINI_UNAVAILABLE');
+    assert.equal(result.error.includes('429'),mixed);
+    assert.equal(result.wait,mixed?10:21);
+    m.advance(result.wait*1000);
+    assert.equal((await m.run('part')).model,mixed?'b':'a');
+  }
+});
 test('429 retries same chunk and sticks to next model',async()=>{
   const m = mock([200,429,200,200]);
   assert.equal((await m.run('1')).fallback,false);

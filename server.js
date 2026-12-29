@@ -71,7 +71,7 @@ export function buildServer(aiClient = ai, linkReader = readFirecrawl) {
           const { text } = payload;
           if (typeof text !== "string" || !text.trim() || text.length > 6000) return res.writeHead(400).end(JSON.stringify({ error: "Đoạn văn không hợp lệ." }));
           const result = await translatePart(aiClient,text,payload.context);
-          if (result.wait) res.writeHead(429, { "Retry-After": result.wait });
+          if (result.wait) res.writeHead(result.code === "GEMINI_UNAVAILABLE" ? 503 : 429, { "Retry-After": result.wait });
           return res.end(JSON.stringify(result));
         }
         const limit = payload.limit ?? 1;
@@ -79,8 +79,9 @@ export function buildServer(aiClient = ai, linkReader = readFirecrawl) {
         const story = payload.reader === "direct" ? await readStory(payload.url) : await linkReader(payload.url);
         return res.end(JSON.stringify(story));
       } catch (error) {
-        if (filtering && error.cause?.code === "GEMINI_QUOTA")
-          return res.writeHead(429, {"Retry-After":error.cause.wait}).end(JSON.stringify(error.cause));
+        if (filtering && ["GEMINI_QUOTA","GEMINI_UNAVAILABLE"].includes(error.cause?.code))
+          return res.writeHead(error.cause.code === "GEMINI_UNAVAILABLE" ? 503 : 429,
+            {"Retry-After":error.cause.wait}).end(JSON.stringify(error.cause));
         if (error instanceof ReaderError) return res.writeHead(502).end(JSON.stringify({ error: error.message }));
         if (catalog) return res.writeHead(502).end(JSON.stringify({error:"Không tải được mục lục. Hãy thử lại."}));
         if (translating || filtering)
