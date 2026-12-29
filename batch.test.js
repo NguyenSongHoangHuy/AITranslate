@@ -38,7 +38,14 @@ test('Manual translation across tabs, three links, partial failure, resume and s
   assert.equal(document.querySelectorAll('[role=tab]').length,4);
   assert.equal(document.querySelectorAll('#urls input[type=url]').length,3);
   assert.equal(get('catalog').hidden,false);
-  get('book-url').value='https://example.org/book';
+  const clipboard = {readText:async()=> ' https://example.org/book '};
+  Object.defineProperty(dom.window.navigator,'clipboard',{value:clipboard});
+  await get('paste-book').onclick();
+  assert.equal(get('book-url').value,'https://example.org/book');
+  clipboard.readText = async()=>{throw Error('denied')};
+  await get('paste-book').onclick();
+  assert.ok(get('paste-hint').textContent);
+  assert.equal(get('book-url').value,'https://example.org/book');
   await get('catalog-form').onsubmit({preventDefault(){}});
   assert.equal(get('resume').disabled,true);
   get('chapter-select').selectedIndex=2;
@@ -47,7 +54,10 @@ test('Manual translation across tabs, three links, partial failure, resume and s
   await get('resume').onclick();
   assert.deepEqual(reads,['https://example.org/2']);
   assert.match(get('output').textContent,/Body 2/);
-  get('book-url').oninput();
+  get('clear-book').click();
+  assert.equal(get('book-url').value,'');
+  assert.equal(get('chapter-select').disabled,true);
+  assert.equal(get('output').textContent,'');
   assert.equal(get('resume').disabled,true);
   reads.length=translations.length=0;
   get('tab-urls').click();

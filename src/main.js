@@ -127,13 +127,49 @@ function option(label,value) {
   item.textContent = label;
   return item;
 }
+const clearBook = get('clear-book');
+const pasteHint = get('paste-hint');
+let bookRevision = 0;
 book.oninput = ()=>{
+  bookRevision++;
+  clearBook.disabled = !book.value;
+  pasteHint.textContent = '';
   catalog.count = '';
   prepareJobs(catalog,[]);
   loadButton.disabled = false;
   loadButton.textContent = 'Lấy mục lục';
   select.disabled = true;
   select.replaceChildren(option('Chọn chương sau khi lấy mục lục',''));
+};
+clearBook.onclick = ()=>{
+  book.value = '';
+  book.oninput();
+  book.focus();
+};
+get('paste-book').onclick = async ()=>{
+  const revision = ++bookRevision;
+  const clipboard = document.defaultView.navigator.clipboard;
+  let link;
+  try {
+    link = (await clipboard.readText()).trim();
+  } catch {
+    if (revision === bookRevision) {
+      pasteHint.textContent = 'Không đọc được bộ nhớ tạm. Hãy dán trực tiếp vào ô link truyện.';
+      book.focus();
+    }
+    return;
+  }
+  if (revision !== bookRevision) return;
+  if (!/^https?:\/\/\S+$/i.test(link) || !URL.canParse(link)) {
+    pasteHint.textContent = 'Hãy sao chép một link HTTP hoặc HTTPS hợp lệ.';
+    return;
+  }
+  if (book.value !== link) {
+    book.value = link;
+    book.oninput();
+  }
+  pasteHint.textContent = '';
+  book.focus();
 };
 get('catalog-form').onsubmit = async event=>{
   event.preventDefault();

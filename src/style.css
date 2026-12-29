@@ -47,6 +47,9 @@ h2 { font-size:19px; margin:0; letter-spacing:-.35px }
 #catalog label { display:block; font-size:14px; font-weight:600; margin-bottom:6px }
 .book-row { display:flex; gap:10px; margin-bottom:16px }
 #book-url { min-width:0 }
+.book-actions { display:flex; gap:6px; flex:none }
+.book-actions button { padding:10px 12px; border:1px solid var(--line); font-size:14px }
+#paste-hint:not(:empty) { display:block; margin:-6px 0 14px; color:#ae303c }
 #load-catalog { flex:none; background:#eeedff; color:var(--accent) }
 #chapter-select { width:100%; padding:11px; font-size:15px; text-overflow:ellipsis }
 @media(max-width:900px) {
@@ -54,6 +57,7 @@ h2 { font-size:19px; margin:0; letter-spacing:-.35px }
 }
 @media(max-width:670px) {
   .book-row { flex-direction:column }
+  .book-actions button { flex:auto; padding:10px 5px; font-size:13px }
   header .wrap { height:56px }
   h1 { margin:22px 0 15px }
   [role=tablist] { gap:0; padding:0 6px; align-items:stretch }

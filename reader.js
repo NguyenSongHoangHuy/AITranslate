@@ -78,7 +78,7 @@ export async function readFirecrawl(link, request, key) {
 
 export async function readCatalog(link, request, key) {
   const base = publicUrl(link);
-  const webnovel = /^(www\.)?webnovel\.com$/.test(base.hostname);
+  const webnovel = /^(?:www\.|m\.)?webnovel\.com$/.test(base.hostname);
   if (webnovel) {
     const match = base.pathname.match(/^(\/(?:[\w-]+\/)?book\/)(?:[^/]*_)?(\d+)(?:\/|$)/);
     if (!match) throw new ReaderError('Hãy dán link trang truyện hoặc mục lục WebNovel.');

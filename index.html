@@ -32,8 +32,13 @@
           <label for="book-url">Link truyện</label>
           <div class="book-row">
             <input type="url" id="book-url" required placeholder="Dán link truyện WebNovel hoặc trang mục lục…" spellcheck="false">
-            <button id="load-catalog">Lấy mục lục</button>
+            <div class="book-actions">
+              <button type="button" id="paste-book">Dán link</button>
+              <button type="button" id="clear-book" disabled>Xóa URL</button>
+              <button id="load-catalog">Lấy mục lục</button>
+            </div>
           </div>
+          <small id="paste-hint" role="status"></small>
         </form>
         <label for="chapter-select">Chương muốn dịch</label>
         <select id="chapter-select" disabled><option value="">Chọn chương sau khi lấy mục lục</option></select>
