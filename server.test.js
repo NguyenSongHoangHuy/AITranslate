@@ -1,12 +1,13 @@
 ﻿import test from 'node:test';
 import assert from 'node:assert/strict';
 import {request as httpRequest} from 'node:http';
-import serverInstance, {buildServer} from './server.js';
+import {buildServer} from './server.js';
+import vercelHandler from './api/[...path].js';
 import {createTranslator} from './ai.js';
 import {asTxt} from './src/translate.js';
 
 test('exports an HTTP server for Vercel',()=>{
-  assert.equal(typeof serverInstance.emit,'function');
+  assert.equal(typeof vercelHandler.emit,'function');
 });
 
 test('HTML -> extraction -> translation -> UTF-8',async t=>{
