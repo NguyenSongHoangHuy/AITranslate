@@ -44,7 +44,16 @@ h2 { font-size:19px; margin:0; letter-spacing:-.35px }
 #output { padding:30px clamp(18px,6vw,68px) 44px; min-height:215px; white-space:pre-wrap; overflow-wrap:anywhere; font:400 18px/1.85 'Be Vietnam Pro','Segoe UI',Arial,sans-serif; letter-spacing:normal; word-spacing:normal }
 #output:empty::before { content:'Bản dịch sẽ hiển thị tại đây'; display:block; text-align:center; color:var(--muted); font:15px system-ui; margin-top:50px }
 #output strong { font-size:1.15em; font-weight:700; line-height:1.6; color:#171d36 }
+#catalog label { display:block; font-size:14px; font-weight:600; margin-bottom:6px }
+.book-row { display:flex; gap:10px; margin-bottom:16px }
+#book-url { min-width:0 }
+#load-catalog { flex:none; background:#eeedff; color:var(--accent) }
+#chapter-select { width:100%; padding:11px; font-size:15px; text-overflow:ellipsis }
+@media(max-width:900px) {
+  [role=tablist] { display:grid; grid-template-columns:1fr 1fr; gap:0; align-items:stretch }
+}
 @media(max-width:670px) {
+  .book-row { flex-direction:column }
   header .wrap { height:56px }
   h1 { margin:22px 0 15px }
   [role=tablist] { gap:0; padding:0 6px; align-items:stretch }

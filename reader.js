@@ -48,7 +48,7 @@ export function parsePage(html, metadata = {}) {
   return {reader:'firecrawl',title:metadata.title || book,text};
 }
 
-export async function readFirecrawl(link, request = fetch, key = process.env.FIRECRAWL_API_KEY) {
+async function scrape(link, request = fetch, key = process.env.FIRECRAWL_API_KEY) {
   const url = publicUrl(link);
   if (!key?.trim()) throw new ReaderError('Chưa cấu hình FIRECRAWL_API_KEY trong .env.');
   const response = await request('https://api.firecrawl.dev/v2/scrape',{
@@ -68,7 +68,42 @@ export async function readFirecrawl(link, request = fetch, key = process.env.FIR
     chunks.push(chunk);
   }
   const result = JSON.parse(Buffer.concat(chunks).toString('utf8'));
-  return parsePage(result.data?.html,result.data?.metadata);
+  return result.data || {};
+}
+
+export async function readFirecrawl(link, request, key) {
+  const {html,metadata} = await scrape(link,request,key);
+  return parsePage(html,metadata);
+}
+
+export async function readCatalog(link, request, key) {
+  const base = publicUrl(link);
+  const webnovel = /^(www\.)?webnovel\.com$/.test(base.hostname);
+  if (webnovel) {
+    const match = base.pathname.match(/^(\/(?:[\w-]+\/)?book\/)(?:[^/]*_)?(\d+)(?:\/|$)/);
+    if (!match) throw new ReaderError('Hãy dán link trang truyện hoặc mục lục WebNovel.');
+    base.pathname = match[1]+match[2]+'/catalog';
+    base.search = '';
+    base.host = 'www.webnovel.com';
+    base.protocol = 'https:';
+  }
+  const {html,metadata} = await scrape(base.href,request,key);
+  if (!html || metadata?.statusCode >= 400) throw new ReaderError('Không đọc được mục lục công khai.');
+  const $ = load(html);
+  const chapters = new Map();
+  $(webnovel ? 'li[data-cid] > a[href]' : 'a[href]').each((_,el)=>{
+    const anchor = $(el);
+    const title = (anchor.find('strong').first().text() || anchor.text() || anchor.attr('title') || '').trim().replace(/\s+/g,' ');
+    if (!webnovel && !/^(?:chương|chapter|chap\.?|hồi)\s*\d+/iu.test(title)) return;
+    let url;
+    try { url = publicUrl(new URL(anchor.attr('href'),base).href); } catch { return; }
+    if (url.origin !== base.origin || url.href === base.href || chapters.has(url.href)) return;
+    const number = anchor.find('._num').text().trim();
+    const label = webnovel && number ? 'Chương '+number+' · '+title : title;
+    chapters.set(url.href,{label,url:url.href});
+  });
+  if (!chapters.size) throw new ReaderError('Không tìm thấy chương. Hãy thử dán link mục lục công khai.');
+  return {chapters:[...chapters.values()]};
 }
 
 

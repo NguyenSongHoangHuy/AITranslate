@@ -1,6 +1,14 @@
 ﻿import test from 'node:test';
 import assert from 'node:assert/strict';
-import {readFirecrawl, parsePage} from './reader.js';
+import {readCatalog, readFirecrawl, parsePage} from './reader.js';
+test('WebNovel catalog uses the book ID and deduplicates links',async()=>{
+  const html = '<li data-cid="7"><a href="/read/7"><i class="_num">1</i><strong>Prologue</strong></a></li>';
+  const result = await readCatalog('https://www.webnovel.com/vi/book/title_123',(_,opts)=>{
+    assert.equal(JSON.parse(opts.body).url,'https://www.webnovel.com/vi/book/123/catalog');
+    return Response.json({data:{html:html+html}});
+  },'test');
+  assert.deepEqual(result.chapters,[{label:'Chương 1 · Prologue',url:'https://www.webnovel.com/read/7'}]);
+});
 const url = 'https://example.org/story';
 test('Read rendered HTML, deduplicate chapter heading and omit comments',async()=>{
   const html = '<div class="chapter_content"><div class="cha-tit"><h1>Chương 2: Rain</h1></div><p>One.</p><p>Two.</p></div><p>Comments</p>';

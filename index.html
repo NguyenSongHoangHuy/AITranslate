@@ -18,14 +18,27 @@
     <h1>Dịch truyện sang tiếng Việt</h1>
     <section class="source" aria-label="Nguồn truyện">
       <div role="tablist" aria-label="Cách nhập">
-        <button id="tab-urls" role="tab" aria-selected="true" aria-controls="urls">
+        <button id="tab-catalog" role="tab" aria-selected="true" aria-controls="catalog">
+          <svg viewBox="0 0 24 24"><path d="M12 6Q7 3 2 5v15q5-2 10 1 5-3 10-1V5q-5-2-10 1v15"/></svg>Tự động đọc chap truyện</button>
+        <button id="tab-urls" role="tab" aria-selected="false" aria-controls="urls" tabindex="-1">
           <svg viewBox="0 0 24 24"><path d="M10 13a5 5 0 0 0 7 0l4-4a5 5 0 0 0-7-7l-2 2M14 11a5 5 0 0 0-7 0l-4 4a5 5 0 0 0 7 7l2-2"/></svg>Dán URL</button>
         <button id="tab-files" role="tab" aria-selected="false" aria-controls="files" tabindex="-1">
           <svg viewBox="0 0 24 24"><path d="M14 2H5v20h14V7zM14 2v6h5M8 12h8M8 16h6"/></svg>Dịch bằng file</button>
         <button id="tab-text" role="tab" aria-selected="false" aria-controls="text" tabindex="-1">
           <svg viewBox="0 0 24 24"><path d="M4 5h16M4 10h12M4 15h16M4 20h9"/></svg>Dán văn bản trực tiếp</button>
       </div>
-      <div id="urls" role="tabpanel" aria-labelledby="tab-urls">
+      <div id="catalog" role="tabpanel" aria-labelledby="tab-catalog">
+        <form id="catalog-form">
+          <label for="book-url">Link truyện</label>
+          <div class="book-row">
+            <input type="url" id="book-url" required placeholder="Dán link truyện WebNovel hoặc trang mục lục…" spellcheck="false">
+            <button id="load-catalog">Lấy mục lục</button>
+          </div>
+        </form>
+        <label for="chapter-select">Chương muốn dịch</label>
+        <select id="chapter-select" disabled><option value="">Chọn chương sau khi lấy mục lục</option></select>
+      </div>
+      <div id="urls" role="tabpanel" aria-labelledby="tab-urls" hidden>
         <label>URL 1<input type="url" id="url-1" placeholder="Dán link chương hoặc danh sách link" spellcheck="false"></label>
         <label>URL 2<input type="url" id="url-2" placeholder="https://…" spellcheck="false"></label>
         <label>URL 3<input type="url" id="url-3" placeholder="https://…" spellcheck="false"></label>
@@ -41,7 +54,7 @@
         <textarea id="input" aria-label="Văn bản gốc" placeholder="Dán nội dung truyện tại đây…" rows="6"></textarea>
       </div>
       <div class="meta">
-        <small id="count">0/3 URL</small>
+        <small id="count" aria-live="polite"></small>
         <label id="local-limit" hidden>Tối đa
           <select id="limit">
             <option value="1">1 chương</option><option value="2">2 chương</option>

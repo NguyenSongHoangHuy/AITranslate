@@ -1,4 +1,4 @@
-﻿import { readFirecrawl, ReaderError } from "./reader.js";
+﻿import { readCatalog, readFirecrawl, ReaderError } from "./reader.js";
 import { filterChapter } from "./extraction.js";
 import { extract } from "./story.js";
 import { pathToFileURL } from "node:url";
@@ -37,7 +37,8 @@ export function buildServer(aiClient = ai, linkReader = readFirecrawl) {
     const translating = req.url === "/api/translate";
     const filtering = req.url === "/api/extract";
     const html = req.url === "/api/html";
-    if (translating || filtering || html || req.url === "/api/story") {
+    const catalog = req.url === "/api/catalog";
+    if (catalog || translating || filtering || html || req.url === "/api/story") {
       res.setHeader("Content-Type", "application/json; charset=utf-8");
       const host = req.headers.host;
       const hostname = host?.split(":")[0].toLowerCase();
@@ -52,6 +53,7 @@ export function buildServer(aiClient = ai, linkReader = readFirecrawl) {
           if (body.length > (html ? 20 * 1024 * 1024 : filtering ? 400000 : translating ? 40000 : 8192)) return res.writeHead(413).end(JSON.stringify({ error: "Nội dung quá dài." }));
         }
         const payload = JSON.parse(body);
+        if (catalog) return res.end(JSON.stringify(await readCatalog(payload.url)));
         if (html) {
           const buffer = Buffer.from(payload.html, "utf8");
           if (buffer.length > 3 * 1024 * 1024) throw Error();
@@ -74,6 +76,7 @@ export function buildServer(aiClient = ai, linkReader = readFirecrawl) {
         return res.end(JSON.stringify(story));
       } catch (error) {
         if (error instanceof ReaderError) return res.writeHead(502).end(JSON.stringify({ error: error.message }));
+        if (catalog) return res.writeHead(502).end(JSON.stringify({error:"Không tải được mục lục. Hãy thử lại."}));
         if (translating || filtering)
           return res.writeHead(502).end(
             JSON.stringify({

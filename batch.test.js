@@ -15,6 +15,7 @@ test('Manual translation across tabs, three links, partial failure, resume and s
   globalThis.fetch = async (path,opts)=>{
     if(path==='/api/config') return Response.json({enabled:true});
     const {url,text}=JSON.parse(opts.body);
+    if(path==='/api/catalog') return Response.json({chapters:[1,2].map(n=>({label:'Chapter '+n,url:'https://example.org/'+n}))});
     if(path==='/api/story'){
       reads.push(url);
       const n=url.split('/').at(-1);
@@ -34,8 +35,22 @@ test('Manual translation across tabs, three links, partial failure, resume and s
       await new Promise(resolve=>setTimeout(resolve,20));
     assert.ok(get('status').textContent.includes(expected),get('status').textContent);
   };
-  assert.equal(document.querySelectorAll('[role=tab]').length,3);
-  assert.equal(document.querySelectorAll('input[type=url]').length,3);
+  assert.equal(document.querySelectorAll('[role=tab]').length,4);
+  assert.equal(document.querySelectorAll('#urls input[type=url]').length,3);
+  assert.equal(get('catalog').hidden,false);
+  get('book-url').value='https://example.org/book';
+  await get('catalog-form').onsubmit({preventDefault(){}});
+  assert.equal(get('resume').disabled,true);
+  get('chapter-select').selectedIndex=2;
+  get('chapter-select').onchange();
+  assert.deepEqual(reads,[]);
+  await get('resume').onclick();
+  assert.deepEqual(reads,['https://example.org/2']);
+  assert.match(get('output').textContent,/Body 2/);
+  get('book-url').oninput();
+  assert.equal(get('resume').disabled,true);
+  reads.length=translations.length=0;
+  get('tab-urls').click();
   assert.equal(get('output').tagName,'ARTICLE');
   assert.equal(get('output').hasAttribute('contenteditable'),false);
   assert.equal(get('start'),null);

@@ -10,7 +10,7 @@ const resume = get('resume');
 const sessions = new Map(tabs.map(tab=>[tab.getAttribute('aria-controls'),{
   jobs:[], limit:1, message:'', state:'idle', title:'truyen', count:''
 }]));
-let mode = 'urls';
+let mode = 'catalog';
 const active = () => sessions.get(mode);
 const config = fetch('/api/config').then(r=>r.json()).then(data=>{
   get('connection').textContent = data.enabled ? 'Gemini · Đã kết nối' : 'Chế độ mẫu';
@@ -73,14 +73,16 @@ function selectTab(tab) {
     get(item.getAttribute('aria-controls')).hidden = !selected;
   }
   get('limit').value = String(active().limit);
-  get('local-limit').hidden = mode==='urls';
-  get('privacy').textContent = mode==='urls' ? 'URL công khai · Firecrawl + Gemini' : 'Gemini';
+  const remote = mode==='urls' || mode==='catalog';
+  get('local-limit').hidden = remote;
+  get('privacy').textContent = remote ? 'URL công khai · Firecrawl + Gemini' : 'Gemini';
   paint(active(),true);
 }
 tabs.forEach((tab,i)=>{
   tab.onclick = ()=>selectTab(tab);
   tab.onkeydown = event=>{
-    const index = {ArrowRight:(i+1)%3,ArrowLeft:(i+2)%3,Home:0,End:2}[event.key];
+    const n = tabs.length;
+    const index = {ArrowRight:(i+1)%n,ArrowLeft:(i+n-1)%n,Home:0,End:n-1}[event.key];
     if (index===undefined) return;
     event.preventDefault();
     selectTab(tabs[index]);
@@ -114,6 +116,55 @@ function prepareJobs(session, jobs, warning='') {
   update(session,'ready','');
 
 }
+
+const catalog = sessions.get('catalog');
+const book = get('book-url');
+const select = get('chapter-select');
+const loadButton = get('load-catalog');
+function option(label,value) {
+  const item = document.createElement('option');
+  item.value = value;
+  item.textContent = label;
+  return item;
+}
+book.oninput = ()=>{
+  catalog.count = '';
+  prepareJobs(catalog,[]);
+  loadButton.disabled = false;
+  loadButton.textContent = 'Lấy mục lục';
+  select.disabled = true;
+  select.replaceChildren(option('Chọn chương sau khi lấy mục lục',''));
+};
+get('catalog-form').onsubmit = async event=>{
+  event.preventDefault();
+  if (loadButton.disabled) return;
+  book.oninput();
+  const controller = catalog.controller = new AbortController();
+  loadButton.disabled = true;
+  loadButton.textContent = 'Đang tải…';
+  catalog.count = 'Đang lấy mục lục…';
+  paint(catalog);
+  try {
+    const {chapters} = await post('/api/catalog',{url:book.value.trim()},controller.signal);
+    const list = document.createDocumentFragment();
+    list.append(option('Chọn chương muốn dịch',''));
+    for (const chapter of chapters) list.append(option(chapter.label,chapter.url));
+    select.replaceChildren(list);
+    select.disabled = false;
+    catalog.count = chapters.length.toLocaleString('vi')+' chương';
+  } catch (error) {
+    if (controller.signal.aborted) return;
+    catalog.count = '';
+    catalog.message = error.message;
+  } finally {
+    if (!controller.signal.aborted) {
+      loadButton.disabled = false;
+      loadButton.textContent = 'Lấy mục lục';
+      paint(catalog);
+    }
+  }
+};
+select.onchange = ()=>prepareJobs(catalog,select.value ? [{...newJob(),url:select.value}] : []);
 
 function updateLinks() {
   const session = sessions.get('urls');
