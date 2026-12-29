@@ -35,8 +35,8 @@ export function pdfLayout(jobs) {
     footer:page=>({text:String(page),alignment:'center',fontSize:11,marginTop:18}),
     content:paragraphs(jobs).map(({text,book,heading,newPage})=>({
       text, bold:heading, fontSize:book ? 22 : heading ? 16 : 13,
-      alignment:heading ? 'center' : 'justify',
-      leadingIndent:heading ? 0 : 28, lineHeight:1.3,
+      alignment:heading ? 'center' : 'left',
+      lineHeight:1.3,
       marginBottom:heading ? 12 : 6, pageBreak:newPage ? 'before' : undefined
     }))
   };
@@ -51,9 +51,8 @@ export function asWord(jobs,docx) {
         pageBreakBefore:newPage,
         heading:book ? HeadingLevel.TITLE : heading ? HeadingLevel.HEADING_1 : undefined,
         keepNext:heading,
-        alignment:heading ? AlignmentType.CENTER : AlignmentType.BOTH,
+        alignment:heading ? AlignmentType.CENTER : AlignmentType.LEFT,
         spacing:{before:0,after:heading ? 240 : 120,line:360},
-        indent:heading ? undefined : {firstLine:567},
         children:[new TextRun({text,font,color:'000000',bold:heading,size:book ? 44 : heading ? 32 : 26})]
       }));
   }
