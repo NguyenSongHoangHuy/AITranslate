@@ -89,7 +89,7 @@ export function buildServer(aiClient = ai, linkReader = readFirecrawl) {
       const data = await readFile(new URL(file, import.meta.url));
       const mime = types[file.split(".").pop()];
       res.writeHead(200, { "Content-Type": mime === "font/woff2" ? mime : mime + "; charset=utf-8" }).end(data);
-    } catch {
+    } catch(error) {
       console.error("Static file error:", {
         file,
         url: req.url,
