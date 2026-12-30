@@ -8,13 +8,18 @@ import { readStory } from "./story.js";
 import { createServer } from "node:http";
 import { readFile } from "node:fs/promises";
 
-const ai = createTranslator({
-  key: process.env.GEMINI_API_KEY,
-  models: (process.env.GEMINI_MODELS || "").split(","),
-});
-const reviewer = process.env.REVIEW_MODEL?.trim()
-  ? createTranslator({key:process.env.GEMINI_API_KEY, models:[process.env.REVIEW_MODEL]})
-  : ai;
+export function createGeminiClients(env, request = fetch) {
+  const key = env.GEMINI_API_KEY?.trim();
+  const reviewKey = env.GEMINI_API_KEY_2?.trim() || key;
+  const models = (env.GEMINI_MODELS || "").split(",");
+  const reviewModel = env.REVIEW_MODEL?.trim();
+  const ai = createTranslator({key, models, request});
+  const reviewer = reviewKey === key && !reviewModel ? ai : createTranslator({
+    key: reviewKey, models: reviewModel ? [reviewModel] : models, request
+  });
+  return {ai, reviewer};
+}
+const {ai, reviewer} = createGeminiClients(process.env);
 
 const files = new Map([
   ["/", "index.html"],

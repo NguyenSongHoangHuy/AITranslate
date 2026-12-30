@@ -1,10 +1,27 @@
 ﻿import test from 'node:test';
 import assert from 'node:assert/strict';
 import {request as httpRequest} from 'node:http';
-import {buildServer} from './server.js';
+import {buildServer,createGeminiClients} from './server.js';
 import vercelHandler from './api/config.js';
 import {createTranslator} from './ai.js';
 import {asTxt} from './src/translate.js';
+
+test('Gemini clients isolate cooldowns and use the optional review key',async()=>{
+  const env = {GEMINI_API_KEY:'one',GEMINI_API_KEY_2:'two',GEMINI_MODELS:'a,b'};
+  const calls = [];
+  const request = async (url,opts)=>{
+    calls.push([opts.headers['x-goog-api-key'],url.split('/').at(-1).split(':')[0]]);
+    if (calls.length===1) return Response.json({error:{}},{status:429,headers:{'retry-after':'60'}});
+    return Response.json({candidates:[{finishReason:'STOP',content:{parts:[{text:'ok'}]}}]});
+  };
+  const clients = createGeminiClients(env,request);
+  await clients.ai.run('test');
+  await clients.reviewer.run('test');
+  await createGeminiClients({...env,REVIEW_MODEL:'c'},request).reviewer.run('test');
+  assert.deepEqual(calls,[['one','a'],['one','b'],['two','a'],['two','c']]);
+  const single = createGeminiClients({...env,GEMINI_API_KEY_2:' '},request);
+  assert.equal(single.ai,single.reviewer);
+});
 
 test('exports an HTTP server for Vercel API routes',()=>{
   assert.equal(typeof vercelHandler.emit,'function');

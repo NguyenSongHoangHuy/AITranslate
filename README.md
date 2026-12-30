@@ -4,6 +4,8 @@ Dùng Node.js 22.20 trở lên. Cài bằng `npm ci`. Chạy `npm run dev` và m
 
 ## Cấu hình Gemini
 
+Máy chủ dùng `GEMINI_API_KEY` để lọc và dịch. Nếu có `GEMINI_API_KEY_2`, máy chủ dùng khóa này để chấm điểm, hiệu đính và chấm lại. Nếu để trống, các bước đó dùng khóa chính. Hai khóa có thời gian chờ riêng và cùng dùng thứ tự `GEMINI_MODELS`. Nếu đặt `REVIEW_MODEL`, các bước chấm và sửa chỉ dùng mô hình đó. Khi khóa thứ hai gặp lỗi, ứng dụng giữ bản nháp để thử lại.
+
 Nếu chưa có .env, sao chép .env.example thành .env trong thư mục dự án, điền GEMINI_API_KEY từ Google AI Studio và đặt GEMINI_MODELS theo thứ tự ưu tiên, phân cách bằng dấu phẩy. Chỉ chọn các mô hình mà dự án Google của bạn có quyền dùng. Kiểm tra gói và hạn mức trước khi dùng. Ứng dụng không tự kiểm tra giá. Khởi động lại máy chủ sau khi đổi cấu hình. Không đưa .env lên Git.
 
 Nếu thiếu cấu hình Gemini, có thể thử dán Hello, Thank you hoặc Have a nice day! trong tab văn bản để dịch mẫu cục bộ.
