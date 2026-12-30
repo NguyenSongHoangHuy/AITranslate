@@ -38,7 +38,6 @@ h2 { font-size:19px; margin:0; letter-spacing:-.35px }
 #resume { background:#f0efff; color:#4036bd; border:1px solid #b5b1fa; min-width:118px }
 #resume:enabled { background:var(--accent); color:white; border-color:var(--accent) }
 #download { background:var(--accent); color:white; padding:12px 19px }
-#download-pdf { color:#aa253c; background:#fff1f3; border:1px solid #f2b9c2 }
 #status { width:100%; color:var(--accent) }
 #status:empty { display:none }
 #model-warning:empty { display:none }
@@ -56,8 +55,26 @@ h2 { font-size:19px; margin:0; letter-spacing:-.35px }
 #paste-hint:not(:empty) { display:block; margin:-6px 0 14px; color:#ae303c }
 #load-catalog { flex:none; background:#eeedff; color:var(--accent) }
 #chapter-select { width:100%; padding:11px; font-size:15px; text-overflow:ellipsis }
-@media(max-width:900px) {
+#merge { display:grid; gap:14px; padding-bottom:24px; min-width:0 }
+#merge .book-row { margin:6px 0 0 }
+#merge-url { min-width:0 }
+#merge button { background:var(--accent); color:white; flex:none; justify-content:center }
+#merge #merge-clear { justify-self:end; background:white; color:var(--ink); border:1px solid var(--line); padding:8px 14px }
+#merge label:not(.picker) { display:grid; gap:6px; font-weight:600; font-size:14px }
+#merge-title,#merge-rows input[type=number] { width:100%; min-width:0; border:1px solid var(--line); padding:9px; border-radius:8px; font:inherit }
+#merge-rows input[aria-invalid=true] { border-color:#ae303c }
+#merge-editor p { font-size:14px; color:var(--muted) }
+#merge-rows { max-height:370px; overflow:auto; border:1px solid var(--line); border-radius:10px }
+#merge-rows>div { display:grid; grid-template-columns:22px minmax(0,1fr) 90px; gap:10px; align-items:center; padding:10px; overflow-wrap:anywhere }
+#merge-rows>div+div { border-top:1px solid var(--line) }
+#merge-rows small { display:block }
+#merge-rows input[type=checkbox] { accent-color:var(--accent); width:17px; height:17px }
+#merge-volumes>div { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px; padding:10px 0 }
+#merge-errors,#merge-status { color:#954318; white-space:pre-line; overflow-wrap:anywhere }
+#merge-errors:empty,#merge-status:empty,#merge-volumes:empty { display:none }
+@media(max-width:980px) {
   [role=tablist] { display:grid; grid-template-columns:1fr 1fr; gap:0; align-items:stretch }
+  [role=tab]:last-child { grid-column:1/-1 }
 }
 @media(max-width:670px) {
   .book-row { flex-direction:column }

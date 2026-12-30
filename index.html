@@ -20,6 +20,8 @@
       <div role="tablist" aria-label="Cách nhập">
         <button id="tab-catalog" role="tab" aria-selected="true" aria-controls="catalog">
           <svg viewBox="0 0 24 24"><path d="M12 6Q7 3 2 5v15q5-2 10 1 5-3 10-1V5q-5-2-10 1v15"/></svg>Tự động đọc chap truyện</button>
+        <button id="tab-merge" role="tab" aria-selected="false" aria-controls="merge" tabindex="-1">
+          <svg viewBox="0 0 24 24"><path d="M4 3h12v15H4zM8 21h12V6M7 8h6M7 12h6"/></svg>Gộp chương</button>
         <button id="tab-urls" role="tab" aria-selected="false" aria-controls="urls" tabindex="-1">
           <svg viewBox="0 0 24 24"><path d="M10 13a5 5 0 0 0 7 0l4-4a5 5 0 0 0-7-7l-2 2M14 11a5 5 0 0 0-7 0l-4 4a5 5 0 0 0 7 7l2-2"/></svg>Dán URL</button>
         <button id="tab-files" role="tab" aria-selected="false" aria-controls="files" tabindex="-1">
@@ -58,6 +60,31 @@
       <div id="text" role="tabpanel" aria-labelledby="tab-text" hidden>
         <textarea id="input" aria-label="Văn bản gốc" placeholder="Dán nội dung truyện tại đây…" rows="6"></textarea>
       </div>
+      <div id="merge" role="tabpanel" aria-labelledby="tab-merge" hidden>
+        <form id="merge-form">
+          <label for="merge-url">Mục lục truyện</label>
+          <div class="book-row">
+            <input type="url" id="merge-url" placeholder="Dán link truyện để đối chiếu thứ tự chương" required>
+            <button type="submit">Lấy mục lục</button>
+          </div>
+        </form>
+        <small id="merge-source" role="status"></small>
+        <label class="picker">
+          <input id="merge-files" type="file" accept=".docx" multiple>
+          <strong>Chọn thêm tệp Word để gộp</strong>
+          <small>DOCX · Đọc trên máy · Tối đa 50 chương mỗi tập</small>
+        </label>
+        <button id="merge-clear" type="button" disabled>Clear file</button>
+        <div id="merge-editor" hidden>
+          <label>Tên truyện<input id="merge-title" type="text" maxlength="180"></label>
+          <p>Kiểm tra số chương bên dưới. Bỏ chọn các bản trùng hoặc sửa số để khớp mục lục.</p>
+          <datalist id="merge-options"></datalist>
+          <div id="merge-rows"></div>
+        </div>
+        <div id="merge-errors" role="alert"></div>
+        <div id="merge-status" role="status"></div>
+        <div id="merge-volumes"></div>
+      </div>
       <div class="meta">
         <small id="count" aria-live="polite"></small>
         <label id="local-limit" hidden>Tối đa
@@ -80,7 +107,6 @@
         <div class="actions">
           <button id="resume" disabled>Dịch</button>
           <button id="download" disabled><svg viewBox="0 0 24 24"><path d="M12 3v13m-5-5 5 5 5-5M3 16v5h18v-5"/></svg>Tải Word</button>
-          <button id="download-pdf" disabled><svg viewBox="0 0 24 24"><path d="M12 3v13m-5-5 5 5 5-5M3 16v5h18v-5"/></svg>Tải PDF</button>
         </div>
         <div role="status" id="status"></div>
         <div id="model-warning" role="alert"></div>

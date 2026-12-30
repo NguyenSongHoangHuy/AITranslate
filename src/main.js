@@ -1,6 +1,7 @@
 ﻿import {detectChapters} from '../chapter.js';
 import {sample,translate,splitText,normalizeVietnamese} from './translate.js';
-import {asWord,asPdf} from './word.js';
+import {setupMerge,catalogEntries} from './merge.js';
+import {asWord} from './word.js';
 
 const get = id => document.getElementById(id);
 const tabs = [...document.querySelectorAll('[role=tab]')];
@@ -64,7 +65,7 @@ function paint(session, redraw=false) {
   resume.textContent = canPause ? 'Tạm dừng' : ['paused','error'].includes(session.state) ? 'Tiếp tục' : 'Dịch';
   resume.disabled = !['ready','running','paused','error'].includes(session.state);
   get('copy').disabled = !session.jobs.some(j=>j.output);
-  get('download-pdf').disabled = get('download').disabled = get('copy').disabled ||
+  get('download').disabled = get('copy').disabled ||
     !!session.exporting || canPause;
 }
 
@@ -82,6 +83,7 @@ function selectTab(tab) {
     item.tabIndex = selected ? 0 : -1;
     get(item.getAttribute('aria-controls')).hidden = !selected;
   }
+  document.querySelector('.result').hidden = document.querySelector('.meta').hidden = mode==='merge';
   get('limit').value = String(active().limit);
   const remote = mode==='urls' || mode==='catalog';
   get('local-limit').hidden = remote;
@@ -104,7 +106,7 @@ async function post(path,payload,signal) {
   const response = await fetch(path,{method:'POST',headers:{'Content-Type':'application/json'},
     body:JSON.stringify(payload),signal});
   const data = await response.json();
-  signal.throwIfAborted();
+  signal?.throwIfAborted();
   if (!response.ok) throw Object.assign(Error(data.error || 'Yêu cầu không thành công.'),{code:data.code});
   return data;
 }
@@ -138,21 +140,35 @@ function option(label,value) {
   item.textContent = label;
   return item;
 }
+const merge = setupMerge();
+const mergeUrl = get('merge-url');
+const mergeButton = get('merge-form').querySelector('button[type=submit]');
+let catalogRequest;
+function setLoading(loading) {
+  for (const button of [loadButton,mergeButton]) {
+    button.disabled = loading;
+    button.textContent = loading ? 'Đang tải…' : 'Lấy mục lục';
+  }
+}
 const clearBook = get('clear-book');
 const pasteHint = get('paste-hint');
 let bookRevision = 0;
-book.oninput = ()=>{
+function syncBook(value) {
   bookRevision++;
+  catalogRequest?.abort();
+  book.value = value;
+  merge.useCatalog(value,[]);
   clearBook.disabled = !book.value;
   pasteHint.textContent = '';
   catalog.count = '';
   catalog.glossary = [];
   prepareJobs(catalog,[]);
-  loadButton.disabled = false;
-  loadButton.textContent = 'Lấy mục lục';
+  setLoading(false);
   select.disabled = true;
   select.replaceChildren(option('Chọn chương sau khi lấy mục lục',''));
-};
+}
+book.oninput = ()=>syncBook(book.value);
+mergeUrl.oninput = ()=>syncBook(mergeUrl.value);
 clearBook.onclick = ()=>{
   book.value = '';
   book.oninput();
@@ -183,36 +199,48 @@ get('paste-book').onclick = async ()=>{
   pasteHint.textContent = '';
   book.focus();
 };
-get('catalog-form').onsubmit = async event=>{
+get('merge-form').onsubmit = get('catalog-form').onsubmit = async event=>{
   event.preventDefault();
   if (loadButton.disabled) return;
-  book.oninput();
-  const controller = catalog.controller = new AbortController();
-  loadButton.disabled = true;
-  loadButton.textContent = 'Đang tải…';
+  const input = event.currentTarget===get('merge-form') ? mergeUrl : book;
+  if (book.value!==mergeUrl.value) syncBook(input.value);
+  const controller = catalogRequest = new AbortController();
+  setLoading(true);
+  pasteHint.textContent = '';
+  merge.catalogStatus('Đang lấy mục lục…',true);
   catalog.count = 'Đang lấy mục lục…';
   paint(catalog);
   try {
     const {chapters} = await post('/api/catalog',{url:book.value.trim()},controller.signal);
     const list = document.createDocumentFragment();
     list.append(option('Chọn chương muốn dịch',''));
-    for (const chapter of chapters) list.append(option(chapter.label,chapter.url));
+    const entries = catalogEntries(chapters);
+    chapters.forEach((chapter,i)=>{
+      const item = option(chapter.label,chapter.url);
+      item.dataset.number = entries[i].number;
+      list.append(item);
+    });
+    const previous = select.value;
     select.replaceChildren(list);
+    if (previous && chapters.some(c=>c.url===previous)) select.value = previous;
+    merge.useCatalog(book.value,chapters);
     select.disabled = false;
     catalog.count = chapters.length.toLocaleString('vi')+' chương';
   } catch (error) {
     if (controller.signal.aborted) return;
     catalog.count = '';
-    catalog.message = error.message;
+    pasteHint.textContent = error.message;
+    merge.catalogStatus(error.message,false);
   } finally {
     if (!controller.signal.aborted) {
-      loadButton.disabled = false;
-      loadButton.textContent = 'Lấy mục lục';
+      setLoading(false);
       paint(catalog);
     }
   }
 };
-select.onchange = ()=>prepareJobs(catalog,select.value ? [{...newJob(),url:select.value}] : []);
+select.onchange = ()=>prepareJobs(catalog,select.value ? [{
+  ...newJob(),url:select.value,catalogNumber:Number(select.selectedOptions[0].dataset.number)
+}] : []);
 
 function updateLinks() {
   const session = sessions.get('urls');
@@ -379,23 +407,22 @@ resume.onclick = ()=>{
     update(s,'paused','Đã tạm dừng.');
   } else if (!resume.disabled) return run(s);
 };
-get('download').onclick = ()=>downloadTranslation('docx');
-get('download-pdf').onclick = ()=>downloadTranslation('pdf');
+get('download').onclick = downloadTranslation;
 export function downloadJobs() {
   const s = active();
   return s.jobs.map(job=>({
-    output:job.output,headingIndex:job.headingIndex,hasBook:job.hasBook,book:job.book
+    output:job.output,headingIndex:job.headingIndex,hasBook:job.hasBook,book:job.book,catalogNumber:job.catalogNumber
   })).filter(job=>job.output);
 }
 
-async function downloadTranslation(format) {
+async function downloadTranslation() {
   const s = active();
   const jobs = downloadJobs();
-  const name = s.title.replace(/[^\p{L}\p{N} _-]/gu,'_').slice(0,100)+'-vi.'+format;
+  const name = s.title.replace(/[^\p{L}\p{N} _-]/gu,'_').slice(0,100)+'-vi.docx';
   s.exporting = true;
   paint(s);
   try {
-    const blob = format==='pdf' ? await asPdf(jobs) : await asWord(jobs,await import('/docx.js'));
+    const blob = await asWord(jobs,await import('/docx.js'));
     const link = document.createElement('a');
     link.href = URL.createObjectURL(blob);
     link.download = name;
@@ -403,7 +430,7 @@ async function downloadTranslation(format) {
     setTimeout(()=>URL.revokeObjectURL(link.href),30000);
   } catch (error) {
     console.error(error);
-    s.message = 'Không tạo được tệp '+(format==='pdf'?'PDF':'Word')+'. Hãy thử lại.';
+    s.message = 'Không tạo được tệp Word. Hãy thử lại.';
   } finally {
     s.exporting = false;
     paint(s);

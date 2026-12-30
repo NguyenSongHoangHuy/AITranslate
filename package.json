@@ -4,7 +4,7 @@
   "type": "module",
   "scripts": {
     "dev": "node --env-file-if-exists=.env server.js",
-    "check": "node --check ai.js && node --check server.js && node --check src/main.js && node --check src/translate.js",
+    "check": "node --check ai.js && node --check server.js && node --check src/main.js && node --check src/translate.js && node --check src/merge.js && node --check src/word.js",
     "test": "node --test",
     "start": "node --env-file-if-exists=.env server.js",
     "build": "node build.js"
@@ -13,8 +13,8 @@
     "@fontsource/be-vietnam-pro": "^6.0.1",
     "cheerio": "^1.2.0",
     "docx": "^9.22.0",
-    "ipaddr.js": "^2.5.0",
-    "pdfmake": "^0.3.16"
+    "fflate": "0.8.4",
+    "ipaddr.js": "^2.5.0"
   },
   "devDependencies": {
     "jsdom": "^29.1.1"

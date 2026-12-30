@@ -16,44 +16,37 @@ function paragraphs(jobs) {
         seen.add(key);
       }
       const heading = book || i===chapter;
-      children.push({text,book,heading,newPage});
+      children.push({text,book,heading,newPage,catalogNumber:job.catalogNumber});
       newPage = false;
     });
   }
   return children;
 }
 
-export async function asPdf(jobs) {
-  await import('/pdfmake.min.js');
-  await import('/vfs_fonts.js');
-  return globalThis.pdfMake.createPdf(pdfLayout(jobs)).getBlob();
-}
-
-export function pdfLayout(jobs) {
-  return {
-    pageSize:'A4',pageMargins:[56,56,56,60],
-    footer:page=>({text:String(page),alignment:'center',fontSize:11,marginTop:18}),
-    content:paragraphs(jobs).map(({text,book,heading,newPage})=>({
-      text, bold:heading, fontSize:book ? 22 : heading ? 16 : 13,
-      alignment:heading ? 'center' : 'left',
-      lineHeight:1.3,
-      marginBottom:heading ? 12 : 6, pageBreak:newPage ? 'before' : undefined
-    }))
-  };
-}
-
-export function asWord(jobs,docx) {
+export function asWord(jobs,docx,volume) {
   const {Document,Paragraph,TextRun,Footer,PageNumber,AlignmentType,HeadingLevel,Packer} = docx;
   const font = 'Times New Roman';
   const children = [];
-  for (const {text,book,heading,newPage} of paragraphs(jobs)) {
+  let index = 0;
+  if (volume) {
+    children.push(new Paragraph({heading:HeadingLevel.TITLE,text:volume.title,alignment:AlignmentType.CENTER}));
+    children.push(new Paragraph({style:'Subtitle',text:'Tập '+volume.number+' · Mục lục',alignment:AlignmentType.CENTER}));
+    jobs.forEach((job,i)=>children.push(new Paragraph({
+      children:[new docx.InternalHyperlink({anchor:'chapter_'+i,children:[
+        new TextRun({text:job.output.split('\n',1)[0],font,style:'Hyperlink'})
+      ]})]
+    })));
+  }
+  for (const {text,book,heading,newPage,catalogNumber} of paragraphs(jobs)) {
+      const run = new TextRun({text,font,color:'000000',bold:heading,size:book ? 44 : heading ? 32 : 26});
+      const anchor = heading && !book && (volume ? 'chapter_'+index++ : catalogNumber && 'catalog_'+catalogNumber);
       children.push(new Paragraph({
-        pageBreakBefore:newPage,
+        pageBreakBefore:newPage || Boolean(volume && heading),
         heading:book ? HeadingLevel.TITLE : heading ? HeadingLevel.HEADING_1 : undefined,
         keepNext:heading,
         alignment:heading ? AlignmentType.CENTER : AlignmentType.LEFT,
         spacing:{before:0,after:heading ? 240 : 120,line:360},
-        children:[new TextRun({text,font,color:'000000',bold:heading,size:book ? 44 : heading ? 32 : 26})]
+        children:[anchor ? new docx.Bookmark({id:anchor,children:[run]}) : run]
       }));
   }
   const footer = new Footer({children:[new Paragraph({

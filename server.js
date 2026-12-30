@@ -23,8 +23,8 @@ const files = new Map([
   ["/src/main.js", "src/main.js"],
   ["/src/word.js", "src/word.js"],
   ["/docx.js", "node_modules/docx/dist/index.mjs"],
-  ["/pdfmake.min.js", "node_modules/pdfmake/build/pdfmake.min.js"],
-  ["/vfs_fonts.js", "node_modules/pdfmake/build/vfs_fonts.js"],
+  ["/src/merge.js", "src/merge.js"],
+  ["/fflate.js", "node_modules/fflate/esm/browser.js"],
   ["/src/translate.js", "src/translate.js"],
   ["/src/style.css", "src/style.css"],
 ]);

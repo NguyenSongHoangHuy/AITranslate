@@ -10,12 +10,16 @@ test('Manual translation across tabs, three links, partial failure, resume and s
   t.after(()=>{dom.window.close(); delete globalThis.document;globalThis.fetch=original;});
   const get = id=>document.getElementById(id);
   const reads = [];
+  const catalogCalls = [];
   const translations = [];
   let fail = true, reviews = 0;
   globalThis.fetch = async (path,opts)=>{
     if(path==='/api/config') return Response.json({enabled:true});
     const {url,text,translation}=JSON.parse(opts.body);
-    if(path==='/api/catalog') return Response.json({chapters:[1,2].map(n=>({label:'Chapter '+n,url:'https://example.org/'+n}))});
+    if(path==='/api/catalog') {
+      catalogCalls.push(url);
+      return Response.json({chapters:[1,2].map(n=>({label:'Chapter '+n,url:'https://example.org/'+n}))});
+    }
     if(path==='/api/story'){
       reads.push(url);
       const n=url.split('/').at(-1);
@@ -43,18 +47,38 @@ test('Manual translation across tabs, three links, partial failure, resume and s
       await new Promise(resolve=>setTimeout(resolve,20));
     assert.ok(get('status').textContent.includes(expected),get('status').textContent);
   };
-  assert.equal(document.querySelectorAll('[role=tab]').length,4);
+  assert.equal(document.querySelectorAll('[role=tab]').length,5);
+  assert.equal(document.querySelectorAll('[role=tab]')[1].id,'tab-merge');
+  get('tab-merge').click();
+  assert.equal(document.querySelector('.result').hidden,true);
+  get('merge-url').value='https://example.org/first';
+  get('merge-url').oninput();
+  assert.equal(get('book-url').value,get('merge-url').value);
+  get('merge-form').querySelector('button').click();
+  assert.equal(get('load-catalog').disabled,true);
+  await get('catalog-form').onsubmit({preventDefault(){}});
+  await new Promise(resolve=>setTimeout(resolve,0));
+  assert.deepEqual(catalogCalls,['https://example.org/first']);
+  assert.equal(get('chapter-select').options.length,3);
+  assert.equal(get('chapter-select').disabled,false);
+  assert.equal(get('merge-source').textContent,'2 chương trong mục lục');
+  assert.equal(get('merge-options').children.length,2);
+  get('tab-catalog').click();
   assert.equal(document.querySelectorAll('#urls input[type=url]').length,3);
   assert.equal(get('catalog').hidden,false);
   const clipboard = {readText:async()=> ' https://example.org/book '};
   Object.defineProperty(dom.window.navigator,'clipboard',{value:clipboard});
   await get('paste-book').onclick();
   assert.equal(get('book-url').value,'https://example.org/book');
+  assert.equal(get('merge-url').value,get('book-url').value);
+  assert.equal(get('merge-options').children.length,0);
   clipboard.readText = async()=>{throw Error('denied')};
   await get('paste-book').onclick();
   assert.ok(get('paste-hint').textContent);
   assert.equal(get('book-url').value,'https://example.org/book');
   await get('catalog-form').onsubmit({preventDefault(){}});
+  assert.deepEqual(catalogCalls,['https://example.org/first','https://example.org/book']);
+  assert.equal(get('merge-options').children.length,2);
   assert.equal(get('resume').disabled,true);
   get('chapter-select').selectedIndex=2;
   get('chapter-select').onchange();
@@ -68,7 +92,7 @@ test('Manual translation across tabs, three links, partial failure, resume and s
   assert.deepEqual(reads,['https://example.org/2']);
   assert.match(get('model-warning').textContent,/dự phòng backup/);
   assert.equal(get('output').textContent,'Đã sửa');
-  assert.equal(get('download-pdf').disabled,false);
+  assert.equal(get('download-pdf'),null);
   assert.equal(downloadJobs()[0].output,get('output').textContent);
   assert.equal(reviews,2);
   assert.equal(get('reviews'),null);
@@ -76,6 +100,16 @@ test('Manual translation across tabs, three links, partial failure, resume and s
   assert.equal(translations.length,1);
   assert.equal(get('download').disabled,false);
   get('clear-book').click();
+  assert.equal(get('merge-url').value,'');
+  assert.equal(get('merge-options').children.length,0);
+  get('merge-url').value='https://example.org/old';
+  get('merge-url').oninput();
+  const pending = get('merge-form').onsubmit({preventDefault(){}});
+  get('merge-url').value='';
+  get('merge-url').oninput();
+  await pending;
+  assert.equal(get('merge-options').children.length,0);
+  assert.equal(get('load-catalog').disabled,false);
   assert.equal(get('model-warning').textContent,'');
   assert.equal(get('book-url').value,'');
   assert.equal(get('chapter-select').disabled,true);
@@ -102,7 +136,7 @@ test('Manual translation across tabs, three links, partial failure, resume and s
   assert.ok(get('status').classList.contains('quota'));
   assert.equal(get('resume').textContent,'Tiếp tục');
   assert.equal(get('download').disabled,false);
-  assert.equal(get('download-pdf').disabled,false);
+  assert.equal(get('download-pdf'),null);
   await get('resume').onclick();
   assert.deepEqual(reads,urls);
   assert.ok(!get('status').classList.contains('quota'));
