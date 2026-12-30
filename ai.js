@@ -13,7 +13,7 @@ const responseSchema = {type:'OBJECT',properties:{
   text:{type:'STRING'},glossary:{type:'ARRAY',items:entry,maxItems:20}
 },required:['text','glossary']};
 
-function terms(items) {
+export function terms(items) {
   return Array.isArray(items) ? items.filter(item=>[item?.source,item?.target].every(
     value=>typeof value==='string' && value.trim() && value.length<=100
   )).map(({source,target})=>({source,target})) : [];

@@ -2,7 +2,8 @@
 import { filterChapter } from "./extraction.js";
 import { extract } from "./story.js";
 import { pathToFileURL } from "node:url";
-import { createTranslator, translatePart } from "./ai.js";
+import { createTranslator, translatePart, terms } from "./ai.js";
+import { reviewTranslation } from "./review.js";
 import { readStory } from "./story.js";
 import { createServer } from "node:http";
 import { readFile } from "node:fs/promises";
@@ -11,6 +12,9 @@ const ai = createTranslator({
   key: process.env.GEMINI_API_KEY,
   models: (process.env.GEMINI_MODELS || "").split(","),
 });
+const reviewer = process.env.REVIEW_MODEL?.trim()
+  ? createTranslator({key:process.env.GEMINI_API_KEY, models:[process.env.REVIEW_MODEL]})
+  : ai;
 
 const files = new Map([
   ["/", "index.html"],
@@ -54,7 +58,7 @@ export function buildServer(aiClient = ai, linkReader = readFirecrawl) {
         req.setEncoding("utf8");
         for await (const chunk of req) {
           body += chunk;
-          if (body.length > (html ? 20 * 1024 * 1024 : filtering ? 400000 : translating ? 40000 : 8192)) return res.writeHead(413).end(JSON.stringify({ error: "Nội dung quá dài." }));
+          if (body.length > (html ? 20 * 1024 * 1024 : filtering ? 400000 : translating ? 100000 : 8192)) return res.writeHead(413).end(JSON.stringify({ error: "Nội dung quá dài." }));
         }
         const payload = JSON.parse(body);
         if (catalog) return res.end(JSON.stringify(await readCatalog(payload.url)));
@@ -70,7 +74,13 @@ export function buildServer(aiClient = ai, linkReader = readFirecrawl) {
         if (translating) {
           const { text } = payload;
           if (typeof text !== "string" || !text.trim() || text.length > 6000) return res.writeHead(400).end(JSON.stringify({ error: "Đoạn văn không hợp lệ." }));
-          const result = await translatePart(aiClient,text,payload.context);
+          const existing = payload.translation;
+          if (existing !== undefined && (typeof existing !== "string" || !existing.trim() || existing.length>50000))
+            return res.writeHead(400).end(JSON.stringify({error:"Bản dịch không hợp lệ."}));
+          const result = existing === undefined ? await translatePart(aiClient,text,payload.context)
+            : {text:existing,glossary:terms(payload.context?.glossary).slice(-80)};
+          if (existing !== undefined) await reviewTranslation(aiClient === ai ? reviewer : aiClient, text, result,
+            payload.context);
           if (result.wait) res.writeHead(result.code === "GEMINI_UNAVAILABLE" ? 503 : 429, { "Retry-After": result.wait });
           return res.end(JSON.stringify(result));
         }

@@ -14,7 +14,7 @@ Nếu thiếu cấu hình Gemini, có thể thử dán Hello, Thank you hoặc H
 - **Dịch bằng file** nhận TXT hoặc HTML UTF-8 tối đa 3 MB.
 - **Dán văn bản trực tiếp** nhận nội dung từ bàn phím hoặc bộ nhớ tạm.
 
-Nhập nguồn, chọn số chương nếu cần và nhấn **Dịch**. Chỉ khi nhấn Dịch, ứng dụng mới đọc URL và bắt đầu lọc, dịch. Khi đã cấu hình Gemini, văn bản sẽ được gửi đến Google để lọc và dịch. Mỗi đoạn dịch tối đa 5.000 đơn vị UTF-16. Các yêu cầu đã gửi có thể tiêu tốn hạn mức dù bạn tạm dừng sau đó.
+Nhập nguồn, chọn số chương nếu cần và nhấn **Dịch**. Chỉ khi nhấn Dịch, ứng dụng mới đọc URL và bắt đầu lọc, dịch. Khi đã cấu hình Gemini, ứng dụng gửi từng phần đến Google để dịch, chấm điểm, biên tập và chấm lại. Mỗi phần được biên tập ít nhất một lượt, kể cả khi đạt 100 điểm. Nếu bản tốt nhất vẫn dưới 90 điểm hoặc còn lỗi nghiêm trọng, ứng dụng biên tập thêm một lượt. Chỉ kết quả đã đánh giá mới được hiển thị và xuất tệp. Nếu hiệu đính bị gián đoạn, bấm **Tiếp tục** để dùng lại bản nháp trong phiên hiện tại. Mỗi đoạn dịch tối đa 5.000 đơn vị UTF-16. Các yêu cầu đã gửi có thể tiêu tốn hạn mức dù bạn tạm dừng sau đó.
 
 Mỗi tab giữ kết quả riêng trong trang và có thể tiếp tục chạy khi chuyển tab. Thanh công cụ trên vùng đọc cho phép tạm dừng, tiếp tục, sao chép hoặc tải phần đã dịch. Tên chương được in đậm trên trang. Bản dịch dùng Be Vietnam Pro từ máy chủ cục bộ và chuẩn hóa Unicode NFC. Bản sao giữ văn bản thuần. Hai nút Tải Word và Tải PDF tạo tệp .docx và .pdf ngay trong trình duyệt.
 

@@ -11,10 +11,10 @@ test('Manual translation across tabs, three links, partial failure, resume and s
   const get = id=>document.getElementById(id);
   const reads = [];
   const translations = [];
-  let fail = true;
+  let fail = true, reviews = 0;
   globalThis.fetch = async (path,opts)=>{
     if(path==='/api/config') return Response.json({enabled:true});
-    const {url,text}=JSON.parse(opts.body);
+    const {url,text,translation}=JSON.parse(opts.body);
     if(path==='/api/catalog') return Response.json({chapters:[1,2].map(n=>({label:'Chapter '+n,url:'https://example.org/'+n}))});
     if(path==='/api/story'){
       reads.push(url);
@@ -22,14 +22,22 @@ test('Manual translation across tabs, three links, partial failure, resume and s
       return Response.json({title:'Moon - Chapter '+n,text:'Chapter '+n+'\nBody '+n+'\nChapter 99\nExtra'});
     }
     if(path==='/api/extract') return Response.json({text,status:'ok'});
+    if (translation) {
+      reviews++;
+      if (reviews===1) return Response.json({review:{error:'interrupted'}});
+      const best = {score:85,criteria:{},issues:[],model:'test'};
+      return Response.json({text:reviews===2?'Đã sửa':translation,
+        review:{best,history:[best],warnings:[]}});
+    }
     translations.push(text);
     if(text.includes('Body 3') && fail){
       fail=false;
       return Response.json({error:'wait',code:'GEMINI_QUOTA'},{status:429});
     }
-    return Response.json({text:text.replace('Chapter','Chương'),model:'backup',fallback:translations.length===1});
+    return Response.json({text:text.replace('Chapter','Chương'),model:'backup',fallback:translations.length===1,
+      review:{history:[],warnings:[]}});
   };
-  await import('./src/main.js');
+  const {downloadJobs} = await import('./src/main.js');
   const wait = async expected=>{
     for(let i=0;i<120 && !get('status').textContent.includes(expected);i++)
       await new Promise(resolve=>setTimeout(resolve,20));
@@ -51,10 +59,22 @@ test('Manual translation across tabs, three links, partial failure, resume and s
   get('chapter-select').selectedIndex=2;
   get('chapter-select').onchange();
   assert.deepEqual(reads,[]);
+  assert.equal(get('quality'),null);
+  await get('resume').onclick();
+  assert.equal(get('resume').textContent,'Tiếp tục');
+  assert.equal(get('output').textContent,'');
+  assert.equal(get('download').disabled,true);
   await get('resume').onclick();
   assert.deepEqual(reads,['https://example.org/2']);
   assert.match(get('model-warning').textContent,/dự phòng backup/);
-  assert.match(get('output').textContent,/Body 2/);
+  assert.equal(get('output').textContent,'Đã sửa');
+  assert.equal(get('download-pdf').disabled,false);
+  assert.equal(downloadJobs()[0].output,get('output').textContent);
+  assert.equal(reviews,2);
+  assert.equal(get('reviews'),null);
+  assert.doesNotMatch(get('status').textContent,/đánh giá/i);
+  assert.equal(translations.length,1);
+  assert.equal(get('download').disabled,false);
   get('clear-book').click();
   assert.equal(get('model-warning').textContent,'');
   assert.equal(get('book-url').value,'');

@@ -13,6 +13,7 @@ const sessions = new Map(tabs.map(tab=>[tab.getAttribute('aria-controls'),{
 }]));
 let mode = 'catalog';
 const active = () => sessions.get(mode);
+
 const config = fetch('/api/config').then(r=>r.json()).then(data=>{
   get('connection').textContent = data.enabled ? 'Gemini · Đã kết nối' : 'Chế độ mẫu';
   return data.enabled;
@@ -28,10 +29,11 @@ function plain(session) {
 function renderText(session) {
   const fragment = document.createDocumentFragment();
   for (const job of session.jobs) {
-    if (!job.output) continue;
+    const text = job.output;
+    if (!text) continue;
     if (fragment.childNodes.length) fragment.append('\n\n');
     let lineIndex = 0;
-    const lines = job.output.split('\n');
+    const lines = text.split('\n');
     lines.forEach((line,i)=>{
       if (i) fragment.append('\n');
       if (!line.trim()) return;
@@ -62,7 +64,8 @@ function paint(session, redraw=false) {
   resume.textContent = canPause ? 'Tạm dừng' : ['paused','error'].includes(session.state) ? 'Tiếp tục' : 'Dịch';
   resume.disabled = !['ready','running','paused','error'].includes(session.state);
   get('copy').disabled = !session.jobs.some(j=>j.output);
-  get('download-pdf').disabled = get('download').disabled = get('copy').disabled || !!session.exporting;
+  get('download-pdf').disabled = get('download').disabled = get('copy').disabled ||
+    !!session.exporting || canPause;
 }
 
 function update(session,state,message) {
@@ -330,15 +333,31 @@ async function run(s) {
       }
       while (job.next<job.parts.length) {
         const part = job.parts[job.next];
-        update(s,'running','Đang dịch chương '+progress+' · phần '+(job.next+1)+'/'+job.parts.length);
+        const position = ' chương '+progress+' · phần '+(job.next+1)+'/'+job.parts.length;
         const memory = s===catalog ? catalog : job;
-        const context = {previous:job.output.slice(-800),glossary:memory.glossary || []};
-        const result = enabled ? await post('/api/translate',{text:part.text,context},signal)
-          : {text:await translate(part.text)};
-        signal.throwIfAborted();
-        s.fallbackModel = result.fallback ? result.model : null;
-        if (result.glossary) memory.glossary = result.glossary;
-        job.output += normalizeVietnamese(result.text) + part.separator;
+        const previous = job.output.slice(-800);
+        update(s,'running','Đang dịch'+position);
+        if (!part.draft) {
+          const context = {previous,glossary:memory.glossary || []};
+          const draft = enabled ? await post('/api/translate',{text:part.text,context},signal)
+            : {text:await translate(part.text)};
+          signal.throwIfAborted();
+          s.fallbackModel = draft.fallback ? draft.model : null;
+          part.draft = {text:normalizeVietnamese(draft.text),glossary:draft.glossary || context.glossary};
+        }
+        let text = part.draft.text;
+        if (enabled) {
+          const result = await post('/api/translate',{
+            text:part.text,translation:text,context:{previous,glossary:part.draft.glossary}
+          },signal);
+          signal.throwIfAborted();
+          if (!result.review?.best || result.review.error)
+            throw Error('Chưa hoàn tất phần dịch này. Bấm Tiếp tục để thử lại từ bản dịch đã lưu.');
+          text = normalizeVietnamese(result.text);
+        }
+        memory.glossary = part.draft.glossary;
+        delete part.draft;
+        job.output += text + part.separator;
         job.next++;
         paint(s,true);
       }
@@ -348,7 +367,7 @@ async function run(s) {
   } catch (error) {
     if (!signal.aborted) {
       s.quota = error.code==='GEMINI_QUOTA';
-      update(s,'error',(s.jobs.length>1 ? 'Mục '+index+' · ' : '')+error.message);
+      update(s,'error',(index && s.jobs.length>1 ? 'Mục '+index+' · ' : '')+error.message);
     }
   }
 }
@@ -362,9 +381,16 @@ resume.onclick = ()=>{
 };
 get('download').onclick = ()=>downloadTranslation('docx');
 get('download-pdf').onclick = ()=>downloadTranslation('pdf');
+export function downloadJobs() {
+  const s = active();
+  return s.jobs.map(job=>({
+    output:job.output,headingIndex:job.headingIndex,hasBook:job.hasBook,book:job.book
+  })).filter(job=>job.output);
+}
+
 async function downloadTranslation(format) {
   const s = active();
-  const jobs = s.jobs.filter(j=>j.output).map(j=>({...j}));
+  const jobs = downloadJobs();
   const name = s.title.replace(/[^\p{L}\p{N} _-]/gu,'_').slice(0,100)+'-vi.'+format;
   s.exporting = true;
   paint(s);
